@@ -50,6 +50,39 @@ test('voice and interface share the same actions and respect the current scene',
   assert.deepEqual(performed.map(([, source]) => source), ['voice', 'interface', 'voice', 'voice', 'voice']);
 });
 
+test('the current investigation resumes after reload and changing difficulty clears its clues', () => {
+  const firstRun = new GameViewModel();
+  startDemo(firstRun, 'layered');
+  assert.equal(firstRun.action('compare'), false);
+  firstRun.action('hint');
+  assert.match(firstRun.model.hint, /bilhete/);
+  firstRun.action('clue:note');
+  firstRun.action('clue:photo');
+  const resumed = new GameViewModel(JSON.parse(JSON.stringify(firstRun.model)));
+  assert.equal(resumed.model.panel, 'photo');
+  assert.deepEqual([...resumed.model.examined], ['note', 'photo']);
+  resumed.action('clue:log');
+  resumed.action('solve');
+  resumed.action('answer:cabinet');
+  resumed.action('review');
+
+  const completed = new GameViewModel(JSON.parse(JSON.stringify(resumed.model)));
+  assert.equal(completed.model.stage, 'review');
+  assert.equal(completed.action('change'), true);
+  completed.action('choose:simple');
+  assert.equal(completed.model.examined.size, 0);
+  assert.equal(completed.model.panel, 'intro');
+  assert.equal(completed.model.canSolve, false);
+});
+
+test('an inconsistent checkpoint cannot unlock the conclusion', () => {
+  const invalid = new GameViewModel({ stage: 'review', difficulty: 'layered', examined: ['note'], lastAnswer: 'cabinet' });
+  assert.equal(invalid.model.stage, 'office');
+  const incomplete = new GameViewModel({ stage: 'demo', difficulty: 'simple', panel: 'hypothesis', examined: ['unknown'] });
+  assert.equal(incomplete.model.panel, 'intro');
+  assert.equal(incomplete.action('solve'), false);
+});
+
 test('the speech adapter publishes final pt-BR transcripts and recovers from denied access', t => {
   class Recognition {
     start() { this.onstart(); }

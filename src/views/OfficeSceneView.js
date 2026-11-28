@@ -10,7 +10,7 @@ function material(color) {
   return materials.get(color);
 }
 
-function solid(parent, shape, color, size, position) {
+function solid(parent, color, shape, size, position) {
   const mesh = new THREE.Mesh(shape, material(color));
   mesh.scale.set(...size);
   mesh.position.set(...position);
@@ -20,8 +20,8 @@ function solid(parent, shape, color, size, position) {
   return mesh;
 }
 
-const box = (parent, color, size, position) => solid(parent, geometry, color, size, position);
-const oval = (parent, color, size, position) => solid(parent, sphere, color, size, position);
+const box = (parent, color, size, position) => solid(parent, color, geometry, size, position);
+const oval = (parent, color, size, position) => solid(parent, color, sphere, size, position);
 
 function artwork(parent, width, height, position, paint) {
   const canvas = document.createElement('canvas');
@@ -31,10 +31,74 @@ function artwork(parent, width, height, position, paint) {
   paint(ctx, canvas.width, canvas.height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
   panel.position.set(...position);
   parent.add(panel);
   return panel;
+}
+
+function paintCity(ctx, w, h) {
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#334b76');
+  sky.addColorStop(.68, '#948295');
+  sky.addColorStop(1, '#f0b37c');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+  const sun = ctx.createRadialGradient(w * .72, h * .48, h * .08, w * .72, h * .48, h * .32);
+  sun.addColorStop(0, '#ffd8a6');
+  sun.addColorStop(.40, '#f8c688');
+  sun.addColorStop(1, '#ffb38900');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, w, h);
+  for (const [layer, ink] of ['#646782', '#505470', '#333f58'].entries()) {
+    for (let index = 0; index < 17; index += 1) {
+      const x = index * 55 - 8 - layer * 12;
+      const top = h * (.68 + layer * .067) - (index * 61 + layer * 17) % 62;
+      ctx.fillStyle = ink;
+      ctx.fillRect(x, top, 57, h - top);
+      if (layer < 2 && (index + layer) % 3 === 0) continue;
+      ctx.fillStyle = layer === 2 ? '#edb179' : '#bd9c8a';
+      for (let floor = 0; floor < 3; floor += 1) {
+        for (let window = 0; window < 3; window += 1) {
+          if ((window + floor + index) % 3) ctx.fillRect(x + 9 + window * 14, top + 12 + floor * 20, 4, 8);
+        }
+      }
+    }
+  }
+  ctx.strokeStyle = '#f4bd9430';
+  ctx.lineWidth = 2;
+  for (let index = 0; index < 7; index += 1) {
+    ctx.beginPath();
+    ctx.moveTo(w * .63 + index * 17, 0);
+    ctx.lineTo(w * .19 + index * 17, h);
+    ctx.stroke();
+  }
+}
+
+function poster(scene, x, y) {
+  box(scene, '#282b36', [.80, 1.08, .10], [x, y, -4.738]);
+  artwork(scene, .72, .99, [x, y, -4.678], (ctx, w, h) => {
+    ctx.fillStyle = '#bf8065';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f1bf87';
+    ctx.beginPath();
+    ctx.arc(w * .64, h * .38, w * .23, 0, Math.PI * 2);
+    ctx.fill();
+    for (let index = 0; index < 5; index += 1) {
+      const baseline = h * (.53 + index * .13);
+      ctx.fillStyle = ['#8e656d', '#625a70', '#45566d', '#38495c', '#28384b'][index];
+      ctx.beginPath();
+      ctx.moveTo(0, baseline + 110);
+      ctx.lineTo(w * .36, baseline - 74);
+      ctx.lineTo(w * .61, baseline + 45);
+      ctx.lineTo(w * .80, baseline - 35);
+      ctx.lineTo(w, baseline + 38);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.fill();
+    }
+  });
 }
 
 function plant(parent, x, y, z, size) {
@@ -86,7 +150,7 @@ function developer(parent, { x, z, shirt, skin, hair, style }) {
 }
 
 function buildRoom(scene) {
-  const wood = '#a66743';
+  const wood = '#a46c4e';
   box(scene, '#644633', [21, .2, 16], [0, -.13, 0]);
   for (let row = 0; row < 10; row += 1) {
     for (let column = 0; column < 5; column += 1) {
@@ -94,47 +158,33 @@ function buildRoom(scene) {
         [(column - 2) * 2.05 + (row % 2) * .55, -.065, -5 + row * .67]);
     }
   }
-  box(scene, '#38483d', [16, 5.5, .24], [0, 2.74, -4.92]);
-  box(scene, '#354536', [.22, 5.5, 12], [-5.4, 2.74, -.25]);
-  box(scene, '#4e5a42', [.22, 5.5, 12], [5.65, 2.74, -.25]);
-  box(scene, '#493b2b', [16, .19, .16], [0, .12, -4.735]);
+  box(scene, '#394652', [16, 5.5, .24], [0, 2.74, -4.92]);
+  box(scene, '#31354a', [.22, 5.5, 12], [-5.4, 2.74, -.25]);
+  box(scene, '#354654', [.22, 5.5, 12], [5.65, 2.74, -.25]);
+  box(scene, '#263340', [16, 1.12, .09], [0, .6, -4.77]);
+  box(scene, '#786054', [16, .065, .15], [0, 1.19, -4.72]);
+  box(scene, '#263340', [16, .16, .16], [0, .12, -4.735]);
 
-  box(scene, '#785139', [3.24, 2.35, .16], [-3.16, 2.85, -4.74]);
-  artwork(scene, 3.02, 2.13, [-3.16, 2.85, -4.645], (ctx, w, h) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#4a6669');
-    sky.addColorStop(1, '#e2a973');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#edc28b';
-    ctx.beginPath();
-    ctx.arc(w * .69, h * .53, h * .15, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = 0; i < 38; i += 1) {
-      const y = h * (.67 + Math.sin(i * 2.2) * .10 + Math.cos(i * .4) * .05);
-      ctx.fillStyle = i % 3 ? '#354b4b' : '#455957';
-      ctx.fillRect(i * 22, y, 24, h - y);
-      ctx.fillStyle = '#c99a64';
-      if (i % 2) ctx.fillRect(i * 22 + 8, y + 23, 5, 10);
-    }
-  });
+  box(scene, '#362e37', [3.24, 2.35, .16], [-3.16, 2.85, -4.74]);
+  artwork(scene, 3.02, 2.13, [-3.16, 2.85, -4.645], paintCity);
   box(scene, '#604332', [.07, 2.19, .08], [-3.16, 2.85, -4.59]);
   box(scene, '#604332', [3.05, .07, .08], [-3.16, 2.82, -4.59]);
   box(scene, wood, [3.35, .09, .35], [-3.16, 1.71, -4.55]);
 
-  box(scene, '#805a3b', [2.62, .73, .10], [.56, 3.38, -4.74]);
-  artwork(scene, 2.48, .59, [.56, 3.38, -4.681], (ctx, w, h) => {
-    ctx.fillStyle = '#263f38';
+  box(scene, '#292c38', [2.55, .62, .11], [.38, 3.62, -4.74]);
+  artwork(scene, 2.43, .49, [.38, 3.62, -4.677], (ctx, w, h) => {
+    ctx.fillStyle = '#303446';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#d8a75f';
-    ctx.fillRect(28, h * .23, 8, h * .54);
-    ctx.font = 'bold 76px sans-serif';
-    ctx.fillStyle = '#f4da9a';
-    ctx.fillText('BOCA JUNINHOS', 58, h * .52);
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillStyle = '#b5bd8e';
-    ctx.fillText('E S T Ú D I O   D E   J O G O S', 64, h * .77);
+    ctx.fillStyle = '#f4b37b';
+    [28, 49, 68, 49, 28].forEach((height, index) => ctx.fillRect(52 + index * 15, (h - height) / 2, 6, height));
+    ctx.font = 'bold 63px sans-serif';
+    ctx.fillStyle = '#f9c796';
+    ctx.fillText('BOCA JUNINHOS', 158, h * .63);
   });
+  poster(scene, .91, 2.50);
+  for (let index = 0; index < 14; index += 1) {
+    box(scene, index % 2 ? '#4a5060' : '#2a3544', [.075, .76, .048], [3.26 + index * .124, 3.18, -4.752]);
+  }
   box(scene, '#67513b', [1.21, 2.47, .20], [2.55, 1.27, -4.71]);
   box(scene, '#83704a', [1.01, 2.28, .11], [2.55, 1.23, -4.57]);
   box(scene, '#b8a26a', [.12, .06, .15], [2.92, 1.19, -4.5]);
@@ -147,96 +197,110 @@ function buildRoom(scene) {
     }
   }
   plant(scene, 3.98, 1.98, -4.42, .49);
+  plant(scene, 4.42, 0, -2.55, 1.05);
   plant(scene, -4.19, 0, -2.75, 1.23);
   plant(scene, -4.38, 1.79, -4.54, .39);
 
-  box(scene, '#374c43', [3.30, .055, 2.55], [.28, -.025, -1.52]);
-  box(scene, '#b18a55', [3.12, .025, .05], [.28, .006, -.38]);
-  box(scene, '#b18a55', [3.12, .025, .05], [.28, .006, -2.64]);
+  box(scene, '#41455d', [4.40, .055, 2.92], [.82, -.025, -1.57]);
+  for (const z of [-.29, -2.85]) {
+    box(scene, '#bb8d74', [4.17, .025, .035], [.82, .006, z]);
+    box(scene, '#766174', [4.08, .025, .028], [.82, .006, z + .08]);
+  }
 
   box(scene, wood, [4.26, .22, 1.39], [.16, .98, .04]);
   for (const x of [-1.72, 1.99]) {
     for (const z of [-.47, .58]) box(scene, '#524138', [.11, .98, .11], [x, .48, z]);
   }
-  box(scene, '#35463e', [1.62, .02, .71], [.06, 1.105, .31]);
+  box(scene, '#3f4352', [1.80, .02, .75], [-.61, 1.105, .31]);
+  box(scene, '#bc8061', [4.16, .025, .032], [.16, 1.028, .73]);
   const monitor = new THREE.Group();
+  monitor.position.x = -.78;
   scene.add(monitor);
   box(monitor, '#2c3028', [1.53, .89, .14], [.14, 1.77, -.24]);
   box(monitor, '#292e27', [.22, .22, .12], [.14, 1.215, -.25]);
   box(monitor, '#333a32', [.57, .07, .32], [.14, 1.13, -.22]);
-  function paintMonitor(ctx, w, h, ready) {
+  function paintMonitor(ctx, w, h, state) {
     const gradient = ctx.createLinearGradient(0, 0, w, h);
-    gradient.addColorStop(0, '#3d5b51');
-    gradient.addColorStop(1, '#172f2a');
+    gradient.addColorStop(0, '#26364f');
+    gradient.addColorStop(1, '#14232d');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#789280';
+    ctx.strokeStyle = '#8395a5';
     ctx.lineWidth = 2;
     ctx.strokeRect(28, 28, w - 56, h - 56);
-    ctx.fillStyle = '#e2b572';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillText('BOCA JUNINHOS', 57, 83);
-    ctx.fillStyle = '#e4e9d5';
-    ctx.font = 'bold 78px sans-serif';
-    ctx.fillText(ready ? 'DEMO 01' : 'E-MAIL', 55, 188);
-    ctx.fillStyle = '#b6c6ab';
+    ctx.fillStyle = '#506176';
+    ctx.fillRect(28, 28, w - 56, 54);
+    ctx.fillStyle = '#ffbb86';
+    for (let index = 0; index < 3; index += 1) ctx.fillRect(54 + index * 25, 48, 11, 11);
+    ctx.fillStyle = '#e7eeeb';
+    ctx.font = 'bold 64px sans-serif';
+    ctx.fillText(state === 'ready' ? 'Demo pronta' : 'E-mail', 58, 196);
+    ctx.fillStyle = '#b7c6d3';
     ctx.font = '32px sans-serif';
-    ctx.fillText(ready ? 'Build pronta para teste' : 'Uma nova proposta', 58, 244);
-    ctx.fillStyle = '#e2b572';
-    ctx.fillRect(57, 310, 112, 6);
+    ctx.fillText({ inbox: 'Nova proposta', mail: 'Proposta do cliente', ready: 'A cópia desaparecida' }[state], 60, 255);
+    ctx.fillStyle = '#ffbb86';
+    ctx.fillRect(60, 308, state === 'mail' ? 54 : 118, 5);
   }
-  const inbox = artwork(monitor, 1.42, .78, [.14, 1.77, -.164], (ctx, w, h) => paintMonitor(ctx, w, h, false));
-  const demo = artwork(monitor, 1.42, .78, [.14, 1.77, -.164], (ctx, w, h) => paintMonitor(ctx, w, h, true));
-  box(scene, '#bbb097', [1.15, .055, .30], [.14, 1.124, .38]);
+  const display = Object.fromEntries(['inbox', 'mail', 'ready'].map(state => [state, artwork(monitor, 1.42, .78,
+    [.14, 1.77, -.164], (ctx, w, h) => paintMonitor(ctx, w, h, state))]));
+  box(scene, '#b9a9a0', [1.15, .055, .30], [-.54, 1.124, .38]);
   for (let row = 0; row < 3; row += 1) {
     for (let column = 0; column < 13; column += 1) {
-      box(scene, '#dad0b2', [.059, .024, .05], [-.31 + column * .074, 1.157, .30 + row * .069]);
+      box(scene, (row + column) % 4 ? '#dbcec5' : '#a9a2b8', [.059, .024, .05],
+        [-.99 + column * .074, 1.157, .30 + row * .069]);
     }
   }
-  oval(scene, '#d6c6a7', [.09, .045, .135], [.92, 1.139, .36]);
-  box(scene, '#b98149', [.52, .027, .39], [-.92, 1.13, .28]).rotation.y = .14;
-  box(scene, '#e3cd9b', [.45, .023, .33], [-.92, 1.151, .28]).rotation.y = .14;
+  oval(scene, '#b7aabd', [.09, .045, .135], [.22, 1.139, .36]);
+  box(scene, '#b98167', [.46, .027, .39], [-1.33, 1.13, .28]).rotation.y = .14;
+  box(scene, '#e3cdad', [.39, .023, .33], [-1.33, 1.151, .28]).rotation.y = .14;
   solid(scene, '#ca8b50', new THREE.CylinderGeometry(.095, .079, .17, 18), [1, 1, 1], [1.35, 1.16, .20]);
   oval(scene, '#5e3d2f', [.078, .012, .078], [1.35, 1.249, .20]);
   plant(scene, -1.52, 1.10, -.29, .43);
 
   const lamp = '#bc8149';
   box(scene, '#3b4033', [.35, .06, .35], [1.88, 1.13, -.33]);
-  box(scene, lamp, [.065, .79, .066], [1.91, 1.53, -.31]).rotation.z = .24;
-  box(scene, lamp, [.63, .06, .06], [1.59, 1.90, -.31]).rotation.z = -.22;
-  solid(scene, lamp, new THREE.CylinderGeometry(.13, .27, .23, 14), [1, 1, 1], [1.33, 1.80, -.31]).rotation.z = -.29;
+  box(scene, lamp, [.065, .59, .066], [1.93, 1.45, -.31]).rotation.z = .17;
+  box(scene, lamp, [.46, .06, .06], [1.73, 1.73, -.31]).rotation.z = -.28;
+  solid(scene, lamp, new THREE.CylinderGeometry(.11, .22, .19, 14), [1, 1, 1], [1.54, 1.64, -.31]).rotation.z = -.29;
   const glow = new THREE.PointLight('#ffba6f', 7, 5, 2);
-  glow.position.set(1.28, 1.68, -.2);
+  glow.position.set(1.54, 1.53, -.20);
   scene.add(glow);
+  const screenGlow = new THREE.PointLight('#9bc8ff', 1.9, 3.5, 2);
+  screenGlow.position.set(-.64, 1.78, .04);
+  scene.add(screenGlow);
 
   const meeting = new THREE.Group();
   scene.add(meeting);
   developer(meeting, { x: -1.34, z: -2.01, shirt: '#c17951', skin: '#b77550', hair: '#2f2623', style: 'bun' }).rotation.y = .28;
   developer(meeting, { x: 1.34, z: -2.13, shirt: '#607d72', skin: '#d39b70', hair: '#352923', style: 'curl' }).rotation.y = -.28;
-  box(meeting, '#d0ab70', [.08, 2.18, .11], [-.81, 1.08, -2.36]);
-  box(meeting, '#d0ab70', [.08, 2.18, .11], [.81, 1.08, -2.36]);
-  box(meeting, '#c09b63', [1.92, 1.15, .13], [0, 1.93, -2.32]);
-  artwork(meeting, 1.80, 1.03, [0, 1.93, -2.245], (ctx, w, h) => {
-    ctx.fillStyle = '#e1d4a7';
+  box(meeting, '#d0ab70', [.08, 2.44, .11], [-.81, 1.22, -2.36]);
+  box(meeting, '#d0ab70', [.08, 2.44, .11], [.81, 1.22, -2.36]);
+  box(meeting, '#323747', [1.92, 1.15, .13], [0, 2.19, -2.32]);
+  function paintBoard(ctx, w, h, state) {
+    ctx.fillStyle = '#e4d9bf';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#3b4b3d';
-    ctx.font = 'bold 55px sans-serif';
-    ctx.fillText('DEMO 01', 50, 89);
-    ctx.fillRect(50, 116, w - 100, 5);
-    ['DEDUÇÃO DIRETA', 'CRUZAR TRÊS PISTAS'].forEach((line, index) => {
+    ctx.fillStyle = '#344153';
+    ctx.font = 'bold 49px sans-serif';
+    ctx.fillText(state === 'review' ? 'TESTE CONCLUÍDO' : 'DIFICULDADE', 50, 89);
+    ctx.fillRect(50, 116, w - 100, 4);
+    const lines = state === 'review' ? ['A CÓPIA DESAPARECIDA'] : ['DEDUÇÃO DIRETA', 'CRUZAR TRÊS PISTAS'];
+    lines.forEach((line, index) => {
       const y = 155 + index * 102;
-      ctx.fillStyle = index ? '#b7be93' : '#d4a96d';
+      const focused = state === (index ? 'layered' : 'simple');
+      ctx.fillStyle = focused ? '#edb181' : '#b9c6c5';
       ctx.fillRect(50, y, w - 100, 77);
-      ctx.fillStyle = '#26382e';
-      ctx.font = 'bold 39px sans-serif';
-      ctx.fillText(`${index + 1}  ${line}`, 77, y + 52);
+      ctx.fillStyle = '#303d4e';
+      ctx.font = 'bold 36px sans-serif';
+      ctx.fillText(state === 'review' ? line : `${index + 1}  ${line}`, 77, y + 52);
     });
-  });
-  return { meeting, monitor, inbox, demo };
+  }
+  const boards = Object.fromEntries(['default', 'simple', 'layered', 'review'].map(state => [state,
+    artwork(meeting, 1.80, 1.03, [0, 2.19, -2.245], (ctx, w, h) => paintBoard(ctx, w, h, state))]));
+  return { meeting, display, boards };
 }
 
 export class OfficeSceneView {
-  constructor(surface) {
+  constructor(surface, onMonitorPosition) {
     this.surface = surface;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     try {
@@ -258,8 +322,11 @@ export class OfficeSceneView {
     this.target = new THREE.Vector3();
     this.destination = new THREE.Vector3();
     this.lookAt = new THREE.Vector3();
-    const sun = new THREE.DirectionalLight('#ffddb1', 2.7);
-    sun.position.set(-3.7, 5.3, -2.8);
+    this.monitorPoint = new THREE.Vector3();
+    this.meetingTarget = new THREE.Vector3();
+    this.onMonitorPosition = onMonitorPosition;
+    const sun = new THREE.DirectionalLight('#ffc898', 2.6);
+    sun.position.set(-4.5, 4.6, -1.5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -7;
@@ -267,10 +334,12 @@ export class OfficeSceneView {
     sun.shadow.camera.top = 7;
     sun.shadow.camera.bottom = -7;
     sun.shadow.normalBias = .035;
-    const fill = new THREE.DirectionalLight('#a0bfaf', 1.3);
-    fill.position.set(2, 4, 4);
-    this.scene.add(new THREE.HemisphereLight('#e1e6ce', '#6c4d3d', 2), sun, fill);
+    const fill = new THREE.DirectionalLight('#b3c8ff', 1.15);
+    fill.position.set(3, 3, 4);
+    this.scene.add(new THREE.HemisphereLight('#d7dbfb', '#705345', 1.38), sun, fill);
     this.room = buildRoom(this.scene);
+    this.room.meeting.position.set(3.3, 0, -1.7);
+    this.room.meeting.visible = false;
     this.show('office');
     this.camera.position.copy(this.destination);
     this.target.copy(this.lookAt);
@@ -287,36 +356,45 @@ export class OfficeSceneView {
     this.render();
   }
 
-  show(stage) {
+  show(stage, preview) {
     if (!this.renderer) return;
     this.stage = stage;
-    const { meeting, monitor, inbox, demo } = this.room;
-    meeting.visible = stage === 'meeting' || stage === 'review';
-    monitor.visible = !meeting.visible;
-    demo.visible = stage === 'ready' || stage === 'transition';
-    inbox.visible = !demo.visible;
+    const { meeting, display, boards } = this.room;
+    this.showTeam = stage === 'meeting' || stage === 'review';
+    if (this.showTeam) meeting.visible = true;
+    this.meetingTarget.set(this.showTeam ? 1.45 : 3.3, 0, this.showTeam ? 0 : -1.7);
+    const screen = { ready: 'ready', transition: 'ready', mail: 'mail' }[stage] ?? 'inbox';
+    for (const [id, mesh] of Object.entries(display)) mesh.visible = id === screen;
+    const board = stage === 'review' ? 'review' : preview ?? 'default';
+    for (const [id, mesh] of Object.entries(boards)) mesh.visible = id === board;
     if (stage === 'transition') {
-      this.destination.set(.14, 1.77, .61);
-      this.lookAt.set(.14, 1.77, -.17);
-    } else if (meeting.visible) {
-      this.destination.set(0, 1.96, 2.00);
-      this.lookAt.set(0, 1.90, -2.25);
+      this.destination.set(-.64, 1.77, .56);
+      this.lookAt.set(-.64, 1.77, -.17);
+    } else if (this.showTeam) {
+      this.destination.set(.25, 2.08, 3.07);
+      this.lookAt.set(1.39, 1.99, -2.20);
     } else {
-      this.destination.set(.12, 2.28, 2.49);
-      this.lookAt.set(.14, 1.77, -1.12);
+      this.destination.set(-.10, 2.20, 3.08);
+      this.lookAt.set(-.46, 1.91, -1.65);
     }
     this.renderer.setAnimationLoop(stage === 'demo' ? null : () => this.render());
   }
 
   render() {
     if (this.stage === 'demo') return;
+    const meeting = this.room.meeting;
     const settled = this.camera.position.distanceToSquared(this.destination) < .000025 &&
-      this.target.distanceToSquared(this.lookAt) < .000025;
+      this.target.distanceToSquared(this.lookAt) < .000025 &&
+      meeting.position.distanceToSquared(this.meetingTarget) < .000025;
     const ease = this.reducedMotion.matches || settled ? 1 : .10;
     this.camera.position.lerp(this.destination, ease);
     this.target.lerp(this.lookAt, ease);
+    meeting.position.lerp(this.meetingTarget, ease);
+    if (ease === 1 && !this.showTeam) meeting.visible = false;
     this.camera.lookAt(this.target);
     this.renderer.render(this.scene, this.camera);
+    this.monitorPoint.set(-.12, 1.53, -.155).project(this.camera);
+    this.onMonitorPosition((this.monitorPoint.x + 1) * 50, (1 - this.monitorPoint.y) * 50);
     if (ease === 1) this.renderer.setAnimationLoop(null);
   }
 }

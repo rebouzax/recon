@@ -22,8 +22,14 @@ para gerar a distribuição em `dist/`. Use `npm run preview` para servir a dist
 Selecione **Ativar voz** e conceda ao navegador a permissão do microfone. Use **Comandos**
 para consultar as frases de cada tela ou configurar um sinônimo. Alguns exemplos são
 “Abrir e-mail”, “Chamar equipe”, “Escolher opção dois”, “Abrir jogo demo 1” e “Examinar bilhete”.
-O áudio pode ser processado pelo serviço de reconhecimento do navegador. O Recon salva apenas
-os sinônimos localmente. Os botões oferecem as mesmas ações por teclado, mouse ou toque.
+O áudio pode ser processado pelo serviço de reconhecimento do navegador. O Recon salva o
+progresso e os sinônimos localmente. Os botões oferecem as mesmas ações por teclado, mouse ou toque.
+
+## Publicar no GitHub Pages
+
+No GitHub, abra **Settings → Pages** e escolha **GitHub Actions** em **Source**. O workflow
+em `.github/workflows/deploy-pages.yml` executa os testes e publica `dist/` a cada push em
+`main`. Também é possível iniciar o workflow manualmente pela aba **Actions**.
 
 ## Estrutura
 

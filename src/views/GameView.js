@@ -5,89 +5,80 @@ import { OfficeSceneView } from './OfficeSceneView.js';
 
 const progress = { office: 'office', meeting: 'meeting', ready: 'meeting', demo: 'demo', review: 'review' };
 const microphone = '<span class="mic-icon" aria-hidden="true"></span>';
-const commandHint = text => `<span class="voice-hint">${microphone}<span>“${text}”</span></span>`;
-const button = (action, label, secondary = false) => `
-  <button type="button" class="${secondary ? 'button secondary' : 'button primary'}" data-action="${action}">
-    <span>${label}</span><span aria-hidden="true">${secondary ? '↗' : '→'}</span>
+const button = (action, label, secondary = false, describedBy = '') => `
+  <button type="button" class="button ${secondary ? 'secondary' : 'primary'}" data-action="${action}" ${describedBy ? `aria-describedby="${describedBy}"` : ''}>
+    <span>${label}</span>${secondary ? '' : '<span aria-hidden="true">→</span>'}
   </button>`;
-const heading = (kicker, title, copy) => `
-  <span class="eyebrow panel-kicker">${kicker}</span>
-  <h1 id="panel-title" tabindex="-1">${title}</h1><p class="panel-copy">${copy}</p>`;
+const heading = (title, copy) => `
+  <h1 id="panel-title" tabindex="-1">${title}</h1>${copy ? `<p class="panel-copy">${copy}</p>` : ''}`;
 
 function officePanel(model) {
   if (!model.mailOpen) return `
-    ${heading('CAIXA DE ENTRADA', 'Uma nova<br> proposta', 'Você é Marcos, líder de desenvolvimento da Boca Juninhos. Marcos tem paralisia cerebral e usa comandos de voz no trabalho.')}
-    <div class="mail-card">
-      <span class="mail-icon" aria-hidden="true">✉</span><div><strong>Projeto de jogo 2D</strong><span>E-mail do cliente</span></div><span class="unread" aria-label="Não lido"></span>
-    </div>
-    <div class="panel-actions">${button('mail', 'Abrir e-mail')}${commandHint('Abrir e-mail')}</div>`;
+    ${heading('Nova proposta', 'Você é Marcos, líder da Boca Juninhos. Você tem paralisia cerebral e usa comandos de voz no trabalho.')}
+    <div class="panel-actions">${button('mail', 'Abrir e-mail')}</div>`;
 
   return `
-    ${heading('E-MAIL DO CLIENTE', 'O pedido', 'A Boca Juninhos tem uma nova proposta. Leia a mensagem e chame a equipe.')}
-    <blockquote><p>“Nossa ideia inicial é um jogo 2D de ação e aventura. Estamos abertos a outros gêneros se a demo mostrar como a voz pode ampliar a participação dos jogadores. Ao final, queremos escolher um jogo para lançar.”</p><cite>Equipe do cliente</cite></blockquote>
-    <div class="panel-actions">${button('meet', 'Chamar equipe')}${commandHint('Chamar equipe')}</div>`;
+    ${heading('E-mail do cliente')}
+    <blockquote><p>“Queremos lançar um jogo 2D que mostre como a voz pode ampliar o acesso. Pensamos em ação e aventura, mas vocês podem propor outro gênero.”</p></blockquote>
+    <div class="panel-actions">${button('meet', 'Chamar equipe')}</div>`;
 }
 
 function meetingPanel(model) {
   return `
-    ${heading('LIA · DESIGN DE JOGOS', 'O quadro da equipe', '“Na nossa demo de investigação, alguém precisa encontrar uma cópia de segurança. Quão difícil deve ser juntar as pistas?”')}
+    ${heading('Dificuldade do caso', 'Lia quer saber como o jogador vai descobrir onde a cópia foi guardada.')}
     <div class="options">${Object.entries(modes).map(([id, mode], index) => `
-      <article class="option ${model.preview === id ? 'is-previewed' : ''}">
-        <button class="option-title" type="button" data-action="preview:${id}" aria-pressed="${model.preview === id}">
-          <span class="option-number">${index + 1}</span><strong>${mode.title}</strong><span aria-hidden="true">${model.preview === id ? '−' : '+'}</span>
-        </button>
-        ${model.preview === id ? `<p>${mode.description}</p>` : ''}
-        <button class="select-option" type="button" data-action="choose:${id}">Escolher opção ${index + 1}<span aria-hidden="true"> →</span></button>
-      </article>`).join('')}
-    </div>${commandHint('Mostrar opção um')}`;
+      <button class="option ${model.preview === id ? 'is-previewed' : ''}" type="button" data-action="choose:${id}">
+        <span class="option-number" aria-hidden="true">${index + 1}</span>
+        <span><strong>${mode.title}</strong><span class="option-summary">${mode.description}</span></span>
+        <span class="option-arrow" aria-hidden="true">→</span>
+      </button>`).join('')}
+    </div>`;
 }
 
 function readyPanel(model) {
   return `
-    ${heading('MENSAGEM DA EQUIPE', 'Demo pronta', '“A investigação está pronta para teste, Marcos. Abra a build no seu computador.”')}
-    <div class="mail-card"><span class="mail-icon" aria-hidden="true">▣</span><div><strong>A cópia desaparecida</strong><span>${modes[model.difficulty].title}</span></div></div>
-    <div class="panel-actions">${button('launch', 'Abrir jogo demo 1')}${commandHint('Abrir jogo demo 1')}</div>`;
+    ${heading('Demo pronta', `A cópia desaparecida · ${modes[model.difficulty].title}`)}
+    <div class="panel-actions">${button('launch', 'Abrir jogo demo 1')}${button('change', 'Trocar dificuldade', true)}</div>`;
 }
 
 function evidencePanel(model) {
   const clue = clues.find(item => item.id === model.panel);
   const remaining = model.requiredClues.filter(id => !model.examined.has(id)).length;
   if (model.panel === 'solved') return `
-    ${heading('CASO ENCERRADO', 'Cópia recuperada', 'Você achou a cópia no armário azul. Joana tinha salvado o arquivo depois da queda de energia.')}
-    <div class="panel-actions">${button('review', 'Voltar ao estúdio')}${commandHint('Voltar ao estúdio')}</div>`;
+    ${heading('Cópia recuperada', 'Joana guardou o arquivo no armário azul depois da queda de energia.')}
+    <div class="panel-actions">${button('review', 'Voltar ao estúdio')}</div>`;
   if (model.panel === 'hypothesis') return `
-    ${heading('CONCLUSÃO DO CASO', 'Onde está a cópia?', 'Escolha o local que as pistas indicam.')}
+    ${heading('Onde está a cópia?')}
     <div class="hypotheses">
-      ${hypotheses.map(item => button(`answer:${item.id}`, item.label, true)).join('')}
-      ${model.response ? `<p class="case-note">${model.response}</p>` : ''}
-    </div>${button('back', 'Voltar às pistas', true)}`;
+      ${hypotheses.map(item => button(`answer:${item.id}`, item.label, true, model.lastAnswer === item.id ? 'case-feedback' : '')).join('')}
+      ${model.response ? `<p class="case-note" id="case-feedback">${model.response}</p>` : ''}
+    </div><div class="panel-actions">${button('back', 'Voltar às pistas', true)}</div>`;
 
   const evidence = model.panel === 'compare' ? clues.filter(item => model.examined.has(item.id)) : clue ? [clue] : [];
-  const title = clue?.name ?? (model.panel === 'compare' ? 'Caderno de pistas' : 'A cópia<br> desaparecida');
-  const intro = clue?.place ?? (model.panel === 'compare' ? 'Pistas que você já examinou.' :
-    'A energia caiu na véspera da mostra. O arquivo sumiu da máquina de teste. Descubra onde está a cópia de segurança.');
+  const title = clue?.name ?? ({ compare: 'Caderno de pistas', hint: 'Dica' }[model.panel] || 'A cópia desaparecida');
+  const intro = model.panel === 'hint' ? model.hint : model.panel === 'intro' ?
+    'A energia caiu e o arquivo da mostra sumiu. Investigue a sala para encontrar a cópia.' : '';
   return `
-    ${heading('DEMO 01 · INVESTIGAÇÃO', title, intro)}
+    ${heading(title, intro)}
     ${evidence.length ? `<dl class="evidence-list">${evidence.map(item => `
-      <div><dt>${item.name}</dt><dd>${item[model.difficulty]}</dd></div>`).join('')}</dl>` : ''}
-    ${model.panel === 'compare' && !evidence.length ? '<p class="case-note">Selecione um ponto na cena para examinar sua primeira pista.</p>' : ''}
-    <p class="case-note">${remaining ? `Examine mais ${remaining} ${remaining === 1 ? 'pista' : 'pistas'} para apresentar a hipótese.` : modes[model.difficulty].evidence}</p>
+      <div>${clue ? '<dt class="visually-hidden">Conteúdo da pista</dt>' : `<dt>${item.name}</dt>`}<dd>${item[model.difficulty]}</dd></div>`).join('')}</dl>` : ''}
     <div class="panel-actions">
-      ${model.canSolve ? button('solve', 'Apresentar hipótese') : ''}
-      ${model.panel !== 'compare' ? button('compare', 'Comparar pistas', true) : ''}
-      ${commandHint(model.canSolve ? 'Apresentar hipótese' : 'Examinar bilhete')}
+      ${remaining ? `<p class="case-count">${model.requiredClues.length - remaining}/${model.requiredClues.length} pistas necessárias</p>` : button('solve', 'Apresentar hipótese')}
+      <div class="panel-tools">
+        ${model.examined.size && model.panel !== 'compare' ? button('compare', 'Comparar pistas', true) : ''}
+        ${model.panel !== 'hint' ? button('hint', 'Pedir dica', true) : ''}
+      </div>
     </div>`;
 }
 
 function reviewPanel(model) {
   const testimony = model.difficulty === 'simple'
-    ? '“Consegui chegar à resposta pelo bilhete. Gostei de poder examinar mais coisas por curiosidade, no meu ritmo.”'
-    : '“Usei o caderno para comparar os códigos. O difícil foi juntar as pistas, que era justamente o que eu queria do jogo.”';
+    ? '“O bilhete me deu a resposta. Explorei as outras pistas no meu ritmo.”'
+    : '“Juntei as pistas pelo caderno. Pude dar os comandos com calma e pensar no caso.”';
   return `
-    ${heading('RELATO DO TESTE DA EQUIPE', 'De volta<br> ao estúdio', 'Lia anota o relato do teste no quadro. A primeira demo da Boca Juninhos está concluída.')}
-    <blockquote><p>${testimony}</p><cite>Rafa · personagem da sessão de teste</cite></blockquote>
-    <p class="case-note">Na próxima rodada, o que você manteria para dar acesso às pistas e preservar o desafio da investigação?</p>
-    <div class="panel-actions">${button('replay', 'Repetir capítulo')}${commandHint('Repetir capítulo')}</div>`;
+    ${heading('Retorno do teste')}
+    <blockquote><p>${testimony}</p><cite>Rafa · teste da demo</cite></blockquote>
+    <div class="panel-actions">${button('change', 'Trocar dificuldade')}${button('replay', 'Repetir capítulo', true)}</div>`;
 }
 
 export class GameView {
@@ -104,13 +95,12 @@ export class GameView {
           </div>
         </header>
         <main>
-          <div class="chapter-strip"><span class="chapter-label">CAPÍTULO 01</span><ol class="progress" aria-label="Progresso do capítulo"></ol></div>
+          <ol class="progress" aria-label="Progresso do capítulo"></ol>
           <div class="stage-grid">
             <div class="stage-scene" aria-label="Cenário do capítulo">
-              <div class="scene office-scene" aria-hidden="true"><p class="render-fallback">Sala de Marcos · Boca Juninhos</p></div>
-              <div class="scene demo-scene" hidden><canvas width="960" height="640" aria-hidden="true"></canvas><div class="hotspots" role="group" aria-label="Pistas na sala"></div></div>
-              <div class="scene-tag eyebrow" aria-hidden="true"><span class="scene-dot"></span><span class="scene-location"></span></div>
-              <div class="scene-caption" aria-hidden="true"><span class="eyebrow"></span><strong></strong></div>
+              <div class="scene office-scene"><p class="render-fallback">Cenário 3D indisponível</p><button class="monitor-action" type="button" hidden><span aria-hidden="true">↗</span></button></div>
+              <div class="scene demo-scene" hidden><div class="demo-frame"><canvas width="1152" height="768" aria-hidden="true"></canvas><div class="hotspots" role="group" aria-label="Pistas na sala"></div></div></div>
+              <span class="scene-caption" aria-hidden="true"></span>
               <div class="screen-transition" aria-hidden="true"></div>
             </div>
             <section class="control-panel" aria-labelledby="panel-title"></section>
@@ -119,14 +109,12 @@ export class GameView {
         <footer class="statusbar">
           <span class="voice-state"><i class="status-dot" aria-hidden="true"></i><span id="voice-status" role="status"></span></span>
           <span id="voice-response" role="status"></span>
-          <span class="input-note">Voz em português · Teclado e mouse</span>
         </footer>
       </div>
       <dialog class="help-dialog" aria-labelledby="help-title">
         <header><h2 id="help-title">Comandos de voz</h2><button type="button" class="utility" data-action="close" aria-label="Fechar comandos">Fechar <span aria-hidden="true">×</span></button></header>
-        <p>Diga uma das frases desta tela quando o microfone estiver escutando. Dependendo do navegador, o áudio pode ser processado pelo serviço de reconhecimento. O jogo não grava áudio.</p>
         <ul class="active-commands"></ul>
-        <p>Você também pode usar Tab para navegar e Enter ou Espaço para acionar os botões.</p>
+        <p>Use Tab para navegar e Enter ou Espaço para acionar. O navegador pode processar o áudio em um serviço externo.</p>
         <details>
           <summary>Personalizar comandos</summary>
           <form class="alias-form">
@@ -144,8 +132,12 @@ export class GameView {
     this.demoSurface = root.querySelector('.demo-scene');
     this.dialog = root.querySelector('dialog');
     this.hotspots = root.querySelector('.hotspots');
-    drawInvestigation(this.demoSurface.querySelector('canvas'));
-    this.office = new OfficeSceneView(this.officeSurface);
+    this.demoCanvas = this.demoSurface.querySelector('canvas');
+    this.monitorAction = root.querySelector('.monitor-action');
+    this.office = new OfficeSceneView(this.officeSurface, (x, y) => {
+      this.monitorAction.style.left = `${x}%`;
+      this.monitorAction.style.top = `${y}%`;
+    });
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     root.addEventListener('click', event => {
       const trigger = event.target.closest('button[data-action]');
@@ -166,30 +158,42 @@ export class GameView {
   }
 
   render(model, action) {
-    if (this.transitionReady && model.stage === 'demo') this.scene.classList.remove('is-transitioning');
     const current = progress[model.stage];
+    const currentIndex = chapters.findIndex(chapter => chapter.id === current);
     this.root.querySelector('.progress').innerHTML = chapters.map((chapter, index) => `
-      <li ${chapter.id === current ? 'aria-current="step"' : ''} class="${index < chapters.findIndex(item => item.id === current) ? 'completed' : ''}">
-        <span>${chapter.number}</span>${chapter.label}
+      <li ${chapter.id === current ? 'aria-current="step"' : ''} class="${index < currentIndex ? 'completed' : ''}">
+        <span aria-hidden="true"></span>${chapter.label}
       </li>`).join('');
     this.scene.dataset.stage = model.stage;
     const inDemo = model.stage === 'demo';
     this.officeSurface.hidden = inDemo;
     this.demoSurface.hidden = !inDemo;
-    if (action && this.lastStage !== model.stage) this.office.show(model.stage);
-    this.lastStage = model.stage;
-    this.root.querySelector('.scene-location').textContent = inDemo ? 'DEMO 2D' : 'ESTÚDIO 3D';
-    this.root.querySelector('.scene-caption .eyebrow').textContent = inDemo ? 'CASO 01' : 'BOCA JUNINHOS';
-    this.root.querySelector('.scene-caption strong').textContent = inDemo ? 'Sala de arquivo' : 'Sala de Marcos';
+    const officeState = model.stage === 'office' && model.mailOpen ? 'mail' : model.stage;
+    if (this.lastOfficeState !== officeState || this.lastPreview !== model.preview) this.office.show(officeState, model.preview);
+    this.lastOfficeState = officeState;
+    this.lastPreview = model.preview;
+    this.root.querySelector('.scene-caption').textContent = inDemo ? 'Sala de arquivo' : 'Sala de Marcos';
+    const monitorAction = { office: 'mail', ready: 'launch' }[officeState];
+    this.monitorAction.hidden = !this.office.renderer || !monitorAction;
+    if (monitorAction) {
+      this.monitorAction.dataset.action = monitorAction;
+      this.monitorAction.setAttribute('aria-label', commands[monitorAction][0]);
+      this.monitorAction.title = commands[monitorAction][0];
+    }
 
     switch (model.stage) {
       case 'office': this.panel.innerHTML = officePanel(model); break;
       case 'meeting': this.panel.innerHTML = meetingPanel(model); break;
       case 'ready': this.panel.innerHTML = readyPanel(model); break;
       case 'demo': {
+        const solved = model.panel === 'solved';
+        if (this.demoSolved !== solved) {
+          drawInvestigation(this.demoCanvas, solved);
+          this.demoSolved = solved;
+        }
         this.panel.innerHTML = evidencePanel(model);
-        this.hotspots.innerHTML = model.panel === 'hypothesis' || model.panel === 'solved' ? '' : clues.map(item => `
-          <button type="button" class="hotspot ${model.examined.has(item.id) ? 'is-examined' : ''}" style="--x:${item.x}%; --y:${item.y}%" data-action="clue:${item.id}" aria-label="Examinar ${item.name}${model.examined.has(item.id) ? ', pista já examinada' : ''}">
+        this.hotspots.innerHTML = model.panel === 'hypothesis' || solved ? '' : clues.map(item => `
+          <button type="button" class="hotspot ${model.examined.has(item.id) ? 'is-examined' : ''}" style="--x:${item.x}%; --y:${item.y}%" data-action="clue:${item.id}" aria-label="Examinar ${item.name}${model.examined.has(item.id) ? ', pista já examinada' : ''}" ${model.panel === item.id ? 'aria-current="true"' : ''}>
             <span aria-hidden="true">${model.examined.has(item.id) ? '✓' : '+'}</span><span>${item.name}</span>
           </button>`).join('');
         break;
@@ -198,8 +202,9 @@ export class GameView {
     }
 
     if (!action) return;
-    const keepAction = action.startsWith('preview:') || (action.startsWith('answer:') && model.panel === 'hypothesis');
-    const focusTarget = keepAction && this.panel.querySelector(`[data-action="${action}"]`);
+    const focusAction = action.startsWith('preview:') ? action.replace('preview:', 'choose:') :
+      action.startsWith('answer:') && model.panel === 'hypothesis' ? action : null;
+    const focusTarget = focusAction && this.panel.querySelector(`[data-action="${focusAction}"]`);
     (focusTarget || this.panel.querySelector('h1')).focus();
   }
 
@@ -209,13 +214,13 @@ export class GameView {
       return;
     }
     this.scene.classList.add('is-transitioning');
+    this.monitorAction.hidden = true;
     this.office.show('transition');
     this.panel.querySelector('[data-action="launch"]').setAttribute('aria-disabled', 'true');
     window.setTimeout(() => {
-      this.transitionReady = true;
       launch();
-      this.transitionReady = false;
-    }, 520);
+      this.scene.classList.remove('is-transitioning');
+    }, 640);
   }
 
   showHelp(actions, aliases) {
