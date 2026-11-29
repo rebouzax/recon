@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { briefing } from '../src/config/chapter.js';
+import { opening } from '../src/config/caseStory.js';
 import { InputService } from '../src/services/InputService.js';
 import { VoiceService } from '../src/services/VoiceService.js';
 import { GameViewModel } from '../src/viewmodels/GameViewModel.js';
 
 function startDemo(game, difficulty) {
-  for (const action of ['notify', 'mail', 'send', 'meet', ...briefing.map(() => 'next'), `choose:${difficulty}`, 'launch']) {
+  for (const action of ['notify', 'mail', 'send', 'meet', ...briefing.map(() => 'next'), `choose:${difficulty}`, 'launch', 'beginCase', 'skipOpening']) {
     assert.equal(game.action(action), true, action);
+  }
+}
+
+function examine(game, id) {
+  assert.equal(game.action('clue:' + id), true);
+  if (game.model.panel === 'interview') {
+    assert.equal(game.action('turnPage'), true);
+    assert.equal(game.action('turnPage'), true);
   }
 }
 
@@ -32,9 +41,9 @@ test('Marlote uses the required evidence to identify the culprit and then recove
   const game = new GameViewModel();
   startDemo(game, 'layered');
   game.action('clue:showcase');
-  game.action('clue:celia');
+  examine(game, 'celia');
   assert.equal(game.action('solve'), false);
-  for (const clue of ['registry', 'dalia', 'seals']) game.action(`clue:${clue}`);
+  for (const clue of ['registry', 'dalia', 'seals']) examine(game, clue);
   assert.equal(game.action('solve'), true);
   assert.equal(game.action('search:crate'), false);
   game.action('answer:nilo');
@@ -53,8 +62,10 @@ test('Marlote uses the required evidence to identify the culprit and then recove
   game.action('choose:simple');
   assert.equal(game.model.examined.size, 0);
   game.action('launch');
-  game.action('clue:showcase');
-  game.action('clue:celia');
+  game.action('beginCase');
+  game.action('skipOpening');
+  examine(game, 'showcase');
+  examine(game, 'celia');
   assert.equal(game.action('solve'), true);
 });
 
@@ -74,6 +85,8 @@ test('voice and interface share actions across the tutorial, mail, introduction 
   for (const line of briefing) assert.equal(input.speak(['Continuar']), '', line.speaker);
   assert.equal(input.speak(['Escolher opção 2']), '');
   assert.equal(input.speak(['Abrir jogo demo 1']), '');
+  assert.equal(input.speak(['Bora investigar']), '');
+  for (const line of opening) assert.equal(input.speak(['manda a próxima, por favor']), '', line.speaker);
   assert.match(input.saveAlias('clue:showcase', 'ver vidro'), /Sinônimo adicionado/);
   assert.match(input.saveAlias('clue:registry', 'ver vidro'), /outro comando/);
   assert.equal(input.speak(['Ver vidro.']), '');
@@ -88,7 +101,7 @@ test('the second deduction resumes after reload and old saves open the new case 
   first.action('hint');
   assert.match(first.model.hint, /vitrine/);
   first.action('clue:showcase');
-  first.action('clue:celia');
+  examine(first, 'celia');
   first.action('solve');
   first.action('answer:bento');
 
@@ -103,6 +116,32 @@ test('the second deduction resumes after reload and old saves open the new case 
   assert.equal(legacy.model.stage, 'demo');
   assert.equal(legacy.model.difficulty, 'layered');
   assert.equal(legacy.model.examined.size, 0);
+});
+
+test('opening and interview resume on the same frame and voice names resolve by context', () => {
+  const game = new GameViewModel({ version: 2, stage: 'demo', panel: 'caseMenu', difficulty: 'simple' });
+  const input = new InputService(() => game.availableActions, action => game.action(action));
+  assert.equal(input.speak(['começar']), '');
+  assert.equal(game.action('clue:nilo'), false);
+  game.action('turnPage');
+  assert.equal(new GameViewModel(JSON.parse(JSON.stringify(game.model))).model.storyLine, 1);
+  game.action('previousLine');
+  assert.equal(game.model.storyLine, 0);
+  game.action('skipOpening');
+  assert.equal(input.speak(['Marlote, trocar uma ideia com o Nilo']), '');
+  game.action('turnPage');
+  assert.equal(game.model.examined.has('nilo'), false);
+  const resumed = new GameViewModel(JSON.parse(JSON.stringify(game.model)));
+  assert.equal(resumed.model.witness, 'nilo');
+  assert.equal(resumed.model.storyLine, 1);
+  assert.equal(resumed.action('turnPage'), true);
+  assert.equal(resumed.model.examined.has('nilo'), true);
+  assert.equal(resumed.action('caseTitle'), true);
+  assert.equal(resumed.action('beginCase'), true);
+  assert.equal(resumed.action('skipOpening'), true);
+  assert.equal(resumed.model.examined.has('nilo'), true);
+  resumed.action('caseTitle');
+  assert.equal(resumed.action('resumeCase'), true);
 });
 
 test('an inconsistent checkpoint cannot unlock the conclusion', () => {
@@ -131,6 +170,13 @@ test('the speech adapter publishes final pt-BR transcripts and recovers from den
   const result = Object.assign([{ transcript: 'Abrir e-mail' }], { isFinal: true });
   voice.recognition.onresult({ resultIndex: 0, results: [result] });
   assert.deepEqual(transcripts, [['Abrir e-mail']]);
+  const old = voice.recognition;
+  voice.hold(true);
+  old.onresult({ resultIndex: 0, results: [result] });
+  assert.equal(transcripts.length, 1);
+  assert.equal(voice.recognition, null);
+  voice.hold(false);
+  assert.equal(statuses.at(-1).listening, true);
   voice.recognition.onerror({ error: 'not-allowed' });
   assert.equal(statuses.at(-1).enabled, false);
   assert.match(statuses.at(-1).message, /Permissão/);

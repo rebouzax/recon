@@ -1,4 +1,5 @@
 import { briefing } from '../config/chapter.js';
+import { interview, opening } from '../config/caseStory.js';
 import { clues, culprit, hidingPlace, locations, suspects } from '../config/case.js';
 import { ChapterModel } from '../models/ChapterModel.js';
 
@@ -23,10 +24,13 @@ export class GameViewModel {
         ['preview:simple', 'preview:layered', 'choose:simple', 'choose:layered'];
       case 'ready': return ['launch', 'change'];
       case 'demo':
+        if (panel === 'caseMenu') return this.model.openedCase ? ['resumeCase', 'beginCase'] : ['beginCase'];
+        if (panel === 'prologue' || panel === 'interview') return ['turnPage',
+          ...(this.model.storyLine ? ['previousLine'] : []), ...(panel === 'prologue' ? ['skipOpening'] : [])];
         if (panel === 'solved') return ['review'];
         if (panel === 'hypothesis') return [...suspects.map(item => `answer:${item.id}`), 'back'];
         if (panel === 'location') return [...locations.map(item => `search:${item.id}`), 'back'];
-        return [...clues.map(item => `clue:${item.id}`), 'hint',
+        return [...clues.map(item => `clue:${item.id}`), 'caseTitle', 'hint',
           ...(this.model.examined.size ? ['compare'] : []), ...(canSolve ? ['solve'] : [])];
       case 'review': return ['change', 'replay'];
       default: return [];
@@ -59,7 +63,39 @@ export class GameViewModel {
         model.stage = 'meeting';
         break;
       case 'launch': model.stage = 'demo'; break;
+      case 'beginCase':
+        model.storyLine = 0;
+        model.panel = 'prologue';
+        break;
+      case 'caseTitle': model.panel = 'caseMenu'; break;
+      case 'resumeCase':
+      case 'skipOpening':
+        model.openedCase = true;
+        model.panel = 'intro';
+        break;
+      case 'previousLine': model.storyLine -= 1; break;
+      case 'turnPage': {
+        const prologue = model.panel === 'prologue';
+        const length = prologue ? opening.length : interview(model.witness, model.difficulty).length;
+        if (model.storyLine + 1 < length) model.storyLine += 1;
+        else if (prologue) {
+          model.openedCase = true;
+          model.panel = 'intro';
+        }
+        else {
+          model.examined.add(model.witness);
+          model.panel = model.witness;
+          model.witness = null;
+        }
+        break;
+      }
       case 'clue':
+        if (clues.some(item => item.id === id && item.witness)) {
+          model.panel = 'interview';
+          model.witness = id;
+          model.storyLine = 0;
+          break;
+        }
         model.examined.add(id);
         model.panel = id;
         break;

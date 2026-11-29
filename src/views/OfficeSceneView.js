@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import officeUrl from '../assets/isometric_office.glb?url';
+import { officeRoute, sampleWalk, turnToward } from './OfficeMovement.js';
 import { createOfficeCharacter, poseOfficeCharacter } from './OfficeCharacters.js';
 
 const monitorPoint = new THREE.Vector3(-8.47, .89, .81);
@@ -13,7 +14,7 @@ const deskLook = [-8.27, .98, 1.33];
 const paperworkLook = [-8.86, .70, .65];
 const teamPosition = [-8.33, 1.23, .16];
 const teamLook = [-8.23, 1.30, 1.57];
-const boardPosition = [-8.28, 1.40, 1.54];
+const boardPath = officeRoute([[-8.73,2.05],[-8.34,2.20],[-7.96,2.35],[-7.78,2.27],[-7.77,1.78],[-7.79,1.52],[-8.04,1.46],[-8.28,1.48]]);
 const teamStages = new Set(['meeting', 'review']);
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -26,12 +27,14 @@ const cast = [
   {
     shirt: '#bc775a', skin: '#ac6949', hair: '#33272b', style: 'bun',
     seat: [-8.19, 3.43, Math.PI / 2],
-    route: [[-8.19, 3.43], [-8.53, 2.68], [-7.76, 2.32], [-7.76, 1.55], [-7.57, 1.15]],
+    name: 'Lia', chair: 'OfficeChair_Modern005_274', start: 0, end: .71,
+    route: officeRoute([[-8.19,3.43],[-8.29,2.88],[-8.18,2.54],[-7.78,2.22],[-7.78,1.78],[-7.83,1.49],[-8.32,1.43],[-8.94,1.43]]),
   },
   {
     shirt: '#518582', skin: '#dbac7d', hair: '#402c2c',
     seat: [-6.40, 3.94, -Math.PI / 2],
-    route: [[-6.40, 3.94], [-6.29, 2.66], [-7.73, 2.31], [-7.77, 1.54], [-8.92, 1.46]],
+    name: 'Rafa', chair: 'OfficeChair_Modern006_283', start: .20, end: 1,
+    route: officeRoute([[-6.40,3.94],[-6.32,3.33],[-6.31,2.73],[-6.70,2.65],[-7.41,2.68],[-7.77,2.43],[-7.77,1.78],[-7.69,1.38],[-7.33,1.15]]),
   },
   {
     shirt: '#8175aa', skin: '#a66c52', hair: '#292734', style: 'bun',
@@ -166,9 +169,9 @@ function buildPaperwork(scene) {
     hand.add(part);
     return part;
   };
-  const sleeve = limb(shirt, [.145, -.077, -.205], [.051, .044, .212]);
-  sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-.29, .109, .19).normalize());
-  limb(skin, [0, -.008, -.063], [.033, .023, .067]);
+  const sleeve = limb(shirt, [.145, .029, -.205], [.047, .032, .203]);
+  sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-.29, -.031, .26).normalize());
+  limb(skin, [.013, .007, -.066], [.033, .020, .085]);
   limb(skin, [0, 0, .013], [.033, .017, .035]);
   limb(skin, [-.032, -.002, .018], [.013, .010, .021]);
   for (let finger = 0; finger < 4; finger += 1) {
@@ -236,34 +239,39 @@ function bindOffice(scene, model) {
   }
   screen.geometry.setAttribute('uv', new THREE.BufferAttribute(coordinates, 2));
   screen.material = new THREE.MeshBasicMaterial({ map: display.texture, side: THREE.DoubleSide });
+  const chairs = cast.map(member => {
+    const chair = member.chair && model.getObjectByName(member.chair);
+    if (!chair) return null;
+    scene.attach(chair);
+    return { root: chair, restX: chair.position.x };
+  });
   scene.add(batchStaticMeshes(model, new Set([screen])));
   model.traverse(mesh => {
     if (mesh.isMesh && !mesh.material.transparent) mesh.receiveShadow = true;
   });
-  return { door, display, board: buildBoard(scene), paperwork: buildPaperwork(scene),
+  return { door, display, chairs, board: buildBoard(scene), paperwork: buildPaperwork(scene),
     cast: cast.map(dev => createOfficeCharacter(scene, dev)) };
 }
 
-function placeTeamMember(actor, config, progress, time, pace) {
-  if (progress === 0) {
-    const [x, z, rotation] = config.seat;
+function placeTeamMember(actor, config, chair, progress, entering, time, blend, other, speaking) {
+  const [x, z, seatAngle] = config.seat;
+  if (!config.route) {
     actor.root.position.set(x, -.018, z);
-    actor.root.rotation.y = rotation;
+    actor.root.rotation.y = seatAngle;
     poseOfficeCharacter(actor, time, 0);
     return;
   }
-  const points = config.route;
-  const travel = smooth(progress, .10, 1) * (points.length - 1);
-  const index = Math.min(points.length - 2, Math.floor(travel));
-  const [x, z] = points[index];
-  const [nextX, nextZ] = points[index + 1];
-  actor.root.position.set(mix(x, nextX, travel - index), -.018, mix(z, nextZ, travel - index));
-  const direction = Math.atan2(nextX - x, nextZ - z);
-  const finalTurn = smooth(progress, .77, 1);
-  const turn = Math.atan2(Math.sin(Math.PI - direction), Math.cos(Math.PI - direction));
-  actor.root.rotation.y = direction + turn * finalTurn;
-  const walking = progress > .12 && progress < .94 ? pace : 0;
-  poseOfficeCharacter(actor, time, smooth(progress, 0, .19), walking);
+  const position = actor.root.position;
+  const walk = sampleWalk(config.route, progress, entering, seatAngle, position);
+  position.y = -.018;
+  if (chair) chair.root.position.x = chair.restX - Math.sin(seatAngle) * walk.chairOffset;
+  actor.root.rotation.y = progress === 0 ? seatAngle : turnToward(actor.root.rotation.y, walk.heading, blend);
+  const target = other ? other.route.getPoint(1) : null;
+  const gazeAngle = target ? Math.atan2(target.x-position.x, target.z-position.z) : walk.heading;
+  const relative = Math.atan2(Math.sin(gazeAngle-actor.root.rotation.y), Math.cos(gazeAngle-actor.root.rotation.y));
+  const gaze = THREE.MathUtils.clamp(relative, -.87, .87) * smooth(progress, .83, 1);
+  actor.gaze = mix(actor.gaze || 0, gaze, blend);
+  poseOfficeCharacter(actor, time, walk.standing, walk.stride, actor.gaze, speaking && progress === 1);
 }
 
 export class OfficeSceneView {
@@ -348,6 +356,17 @@ export class OfficeSceneView {
     this.requestFrame();
   }
 
+  setSpeaker(name) {
+    this.speaker = name;
+    this.requestFrame();
+  }
+
+  waitForDeparture(onDeparture) {
+    if (this.surface.dataset.renderer !== 'webgl' || this.reducedMotion || this.progress === 0) return false;
+    this.onDeparture = onDeparture;
+    return true;
+  }
+
   waitForEntrance(onArrival) {
     if (this.surface.dataset.renderer !== 'webgl' || this.reducedMotion || this.progress === 1) return false;
     this.onArrival = onArrival;
@@ -372,6 +391,7 @@ export class OfficeSceneView {
     if (this.stage !== stage || this.poseAge === undefined) this.poseAge = 0;
     this.stage = stage;
     if (!teamStages.has(stage)) this.onArrival = null;
+    if (stage !== 'ready') this.onDeparture = null;
     this.preview = preview;
     if (!this.renderer) return;
     if (stage === 'menu' || stage === 'typing') {
@@ -409,18 +429,17 @@ export class OfficeSceneView {
 
   render(frameTime) {
     const reduced = this.reducedMotion;
-    const elapsed = this.lastFrame === null ? 1 / 60 : Math.min(.08, (frameTime - this.lastFrame) / 1000);
+    const elapsed = this.lastFrame === null ? 1 / 60 : Math.min(.16, (frameTime - this.lastFrame) / 1000);
     this.lastFrame = frameTime;
     this.poseAge += elapsed;
     const time = reduced ? 0 : frameTime / 1000;
     const team = teamStages.has(this.stage);
     const goal = team ? 1 : 0;
-    const speed = elapsed / 3.2;
-    const pace = this.progress !== goal && !reduced ? 1 : 0;
+    const speed = elapsed / 6.4;
     this.progress = reduced ? goal : THREE.MathUtils.clamp(this.progress + (team ? speed : -speed), 0, 1);
     const { door, board, paperwork, cast: actors } = this.room;
 
-    const opened = smooth(this.progress, .32, .51) * (1 - smooth(this.progress, .85, 1));
+    const opened = smooth(this.progress, .12, .28) * (1 - smooth(this.progress, .88, 1));
     door.rotation.y = opened * 1.52;
     actors[0].root.visible = ['menu', 'typing'].includes(this.stage);
     const [x, z, rotation] = cast[0].seat;
@@ -432,14 +451,22 @@ export class OfficeSceneView {
     paperwork.hand.position.z = .56 + pageMove * .069;
     paperwork.page.rotation.z = -.08 + pageMove * .16;
     for (let index = 1; index < actors.length; index += 1) {
-      const route = cast[index].route ? THREE.MathUtils.clamp((this.progress - (index - 1) * .12) / .88, 0, 1) : 0;
-      placeTeamMember(actors[index], cast[index], route, time + index * .42, pace);
+      const member = cast[index];
+      const local = member.route ? THREE.MathUtils.clamp((this.progress - member.start)/(member.end - member.start), 0, 1) : 0;
+      const other = this.speaker && this.speaker !== member.name && cast.find(dev => dev.name === this.speaker);
+      placeTeamMember(actors[index], member, this.room.chairs[index], local, team, time + index * .42,
+        reduced ? 1 : 1 - Math.exp(-elapsed * 9), other, this.speaker === member.name);
     }
-    const carried = smooth(this.progress, .69, 1);
-    board.root.visible = this.progress > .69;
-    board.root.position.set(mix(-7.77, boardPosition[0], carried), boardPosition[1], mix(1.83, boardPosition[2], carried));
-    board.root.rotation.y = mix(Math.PI * .5, Math.PI, carried);
+    const carried = smooth(this.progress, .48, .84);
+    boardPath.getPointAt(carried, board.root.position);
+    board.root.position.y = 1.40;
+    board.root.rotation.y = Math.PI * (1 - .5 * smooth(carried, .13, .45) + .5 * smooth(carried, .77, 1));
 
+    if (this.stage === 'ready' && this.progress === 0 && this.onDeparture) {
+      const departed = this.onDeparture;
+      this.onDeparture = null;
+      departed();
+    }
     const settled = this.position.distanceToSquared(this.destination) + this.target.distanceToSquared(this.lookAt) < .000008;
     const damping = reduced || settled ? 1 : 1 - Math.exp(-11 * elapsed);
     this.position.lerp(this.destination, damping);
@@ -454,7 +481,7 @@ export class OfficeSceneView {
       this.onArrival = null;
       onArrival();
     }
-    const animating = ['menu', 'typing'].includes(this.stage) || (this.stage === 'intro' && this.poseAge < 1.5);
+    const animating = team || ['menu', 'typing'].includes(this.stage) || (this.stage === 'intro' && this.poseAge < 1.5);
     if (damping === 1 && this.progress === goal && (!animating || reduced)) {
       this.renderer.setAnimationLoop(null);
     }

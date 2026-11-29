@@ -1,8 +1,9 @@
 import { briefing, chapters } from '../config/chapter.js';
-import { characters, clues } from '../config/case.js';
+import { clues } from '../config/case.js';
+import { opening, sceneLine, speakerName } from '../config/caseStory.js';
 import { commands } from '../config/commands.js';
 import { evidencePanel, mailbox, meetingPanel, officePanel, readyPanel, reviewPanel } from './ChapterPanels.js';
-import { drawInvestigation, drawPortrait } from './InvestigationSceneView.js';
+import { InvestigationSceneView } from './InvestigationSceneView.js';
 import { OfficeSceneView } from './OfficeSceneView.js';
 
 const progress = { intro: 'office', office: 'office', mail: 'office', accepted: 'office',
@@ -86,6 +87,9 @@ export class GameView {
       this.monitorAction.style.top = `${y}%`;
       this.updateMonitorAction();
     });
+    this.investigation = new InvestigationSceneView(this.demoCanvas, () => this.office.reducedMotion);
+    this.demoCanvas.width = 288;
+    this.demoCanvas.height = 192;
     this.settings.querySelector('[name="motion"]').addEventListener('change', event => onMotionPreference(event.target.value));
     root.addEventListener('click', event => {
       const trigger = event.target.closest('button[data-action]');
@@ -108,6 +112,7 @@ export class GameView {
   showMenu(focus = false) {
     this.finishTyping();
     this.enteringTeam = false;
+    this.investigation.stop();
     this.setScreen('menu');
     this.mailbox.hidden = true;
     this.mailbox.replaceChildren();
@@ -141,12 +146,14 @@ export class GameView {
 
   setMotionPreference(preference) {
     this.settings.querySelector('[name="motion"]').value = preference;
+    this.shell.dataset.motion = preference;
     this.office.setMotionPreference(preference);
+    this.investigation.refresh();
   }
 
   updateMonitorAction() {
     const action = { office: 'mail', ready: 'launch' }[this.lastOfficeState];
-    this.monitorAction.hidden = this.officeSurface.dataset.renderer !== 'webgl' || !action ||
+    this.monitorAction.hidden = this.enteringTeam || this.officeSurface.dataset.renderer !== 'webgl' || !action ||
       this.scene.classList.contains('is-transitioning');
     if (!action || this.monitorAction.dataset.action === action) return;
     this.monitorAction.dataset.action = action;
@@ -166,6 +173,8 @@ export class GameView {
     this.scene.dataset.stage = model.stage;
     const inDemo = model.stage === 'demo';
     this.shell.dataset.chapterStage = model.stage;
+    if (!inDemo) this.investigation.stop();
+    this.shell.dataset.casePanel = inDemo ? model.panel : '';
     const readingMail = model.stage === 'mail';
     this.mailbox.hidden = !readingMail;
     if (!readingMail) this.mailbox.replaceChildren();
@@ -202,17 +211,37 @@ export class GameView {
           this.renderMeeting(model);
         }
         break;
-      case 'ready': this.panel.innerHTML = readyPanel(model); break;
+      case 'ready':
+        this.enteringTeam = action === 'choose:' + model.difficulty && this.office.waitForDeparture(() => {
+          this.enteringTeam = false;
+          this.panel.innerHTML = readyPanel(model);
+          this.updateMonitorAction();
+          if (!this.settings.open && !this.dialog.open) this.panel.querySelector('h1').focus({ preventScroll: true });
+        });
+        if (this.enteringTeam) {
+          this.monitorAction.hidden = true;
+          this.panel.innerHTML = '<h1 id="panel-title" tabindex="-1">De volta ao trabalho</h1><p class="panel-copy" role="status">Lia e Rafa voltam às bancadas para preparar a demo.</p>';
+        } else this.panel.innerHTML = readyPanel(model);
+        break;
       case 'demo': {
-        const solved = model.panel === 'solved';
-        if (this.demoSolved !== solved) {
-          drawInvestigation(this.demoCanvas, solved);
-          this.demoSolved = solved;
-        }
         this.panel.innerHTML = evidencePanel(model);
-        const portrait = this.panel.querySelector('[data-portrait]');
-        if (portrait) drawPortrait(portrait, characters[portrait.dataset.portrait]);
-        this.hotspots.innerHTML = ['hypothesis', 'location', 'solved'].includes(model.panel) ? '' : clues.map(item => `
+        const line = sceneLine(model);
+        const copy = [...this.panel.querySelectorAll('.panel-copy, dd, .case-note')].map(item => item.textContent);
+        const heading = this.panel.querySelector('h1').textContent;
+        const spokenText = [heading, ...copy].map(value => /[.!?…”]$/.test(value) ? value : value + '.').join(' ');
+        if (line) {
+          const last = model.storyLine === (model.panel === 'prologue' ? opening.length - 1 : 1);
+          const prompt = last ? (model.panel === 'prologue' ? 'Diga começar investigação.' : 'Diga anotar depoimento.') :
+            model.storyLine === 0 ? 'Diga continuar para avançar.' : '';
+          this.caseSpeech = { speaker: line.speaker, text: [speakerName(line.speaker) + '.', line.text, prompt].join(' ').trim() };
+        } else {
+          const choices = [...this.panel.querySelectorAll('.hypotheses button, .case-title-card .panel-actions button')];
+          this.caseSpeech = { speaker: 'narrator', text: [spokenText, ...choices.map(btn => btn.querySelector('span').textContent)].join(' ') };
+        }
+        this.panel.insertAdjacentHTML('beforeend', '<div class="narration-tools"><button class="utility" data-action="repeatLine">Ouvir de novo</button><button class="utility" data-narration></button><small role="status"></small></div>');
+        this.investigation.show(model, this.panel);
+        if (line) this.revealText(this.panel, 850);
+        this.hotspots.innerHTML = ['caseMenu','prologue','interview','hypothesis', 'location', 'solved'].includes(model.panel) ? '' : clues.map(item => `
           <button type="button" class="hotspot ${model.examined.has(item.id) ? 'is-examined' : ''}" style="--x:${item.x}%; --y:${item.y}%" data-action="clue:${item.id}" aria-label="${commands[`clue:${item.id}`][0]}${model.examined.has(item.id) ? ', já registrado no caderno' : ''}" ${model.panel === item.id ? 'aria-current="true"' : ''}>
             <span aria-hidden="true">${model.examined.has(item.id) ? '✓' : item.witness ? '…' : '+'}</span><span>${item.marker}</span>
           </button>`).join('');
@@ -230,6 +259,7 @@ export class GameView {
   }
 
   renderMeeting(model) {
+    this.office.setSpeaker(briefing[model.meetingLine]?.speaker);
     this.panel.innerHTML = meetingPanel(model);
     this.revealText(this.panel, 1550);
   }
@@ -302,9 +332,20 @@ export class GameView {
     return true;
   }
 
+  showNarration(narrator, message = '') {
+    const tools = this.panel.querySelector('.narration-tools');
+    if (!tools) return;
+    const toggle = tools.querySelector('[data-narration]');
+    toggle.dataset.action = narrator.enabled ? 'narrationOff' : 'narrationOn';
+    toggle.textContent = commands[toggle.dataset.action][0];
+    toggle.disabled = !narrator.supported;
+    tools.querySelector('[data-action="repeatLine"]').disabled = !narrator.enabled || !narrator.supported;
+    tools.querySelector('small').textContent = narrator.supported ? message : 'Narração por áudio indisponível neste navegador.';
+  }
+
   showHelp(actions, aliases) {
     if (this.settings.open) this.settings.close();
-    this.dialog.querySelector('.active-commands').innerHTML = actions.map(action => `<li>${commands[action][0]}</li>`).join('');
+    this.dialog.querySelector('.active-commands').innerHTML = actions.filter(action => commands[action]).map(action => `<li>${commands[action][0]}${commands[action].length > 1 ? ` <small>(${commands[action].at(-1)})</small>` : ''}</li>`).join('');
     this.dialog.querySelector('.alias-status').textContent = '';
     this.refreshAliases(aliases);
     this.dialog.showModal();

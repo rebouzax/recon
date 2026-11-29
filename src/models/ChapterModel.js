@@ -1,4 +1,5 @@
 import { briefing } from '../config/chapter.js';
+import { opening } from '../config/caseStory.js';
 import { clues, culprit, hidingPlace, locations, modes, suspects } from '../config/case.js';
 
 const stages = ['intro', 'office', 'mail', 'accepted', 'meeting', 'ready', 'demo', 'review'];
@@ -15,7 +16,10 @@ export class ChapterModel {
 
   resetCase() {
     this.examined = new Set();
-    this.panel = 'intro';
+    this.panel = 'caseMenu';
+    this.storyLine = 0;
+    this.openedCase = false;
+    this.witness = null;
     this.accused = null;
     this.lastAnswer = null;
   }
@@ -63,6 +67,16 @@ export class ChapterModel {
     if (legacy || !['demo', 'review'].includes(model.stage)) return model;
 
     const validClues = clues.map(item => item.id);
+    // Version 2 checkpoints from before the prologue already started the investigation.
+    model.panel = ['caseMenu', 'prologue'].includes(saved.panel) ? saved.panel : 'intro';
+    model.openedCase = saved.openedCase === true || model.panel === 'intro';
+    const lineIndex = Number.isInteger(saved.storyLine) ? saved.storyLine : 0;
+    if (model.panel === 'prologue') model.storyLine = Math.max(0, Math.min(opening.length - 1, lineIndex));
+    if (saved.panel === 'interview' && clues.some(item => item.id === saved.witness && item.witness)) {
+      model.panel = 'interview';
+      model.witness = saved.witness;
+      model.storyLine = Math.max(0, Math.min(1, lineIndex));
+    }
     model.examined = new Set(Array.isArray(saved.examined) ? saved.examined.filter(id => validClues.includes(id)) : []);
     const solved = model.canSolve && saved.accused === culprit && saved.lastAnswer === hidingPlace;
     if (model.stage === 'review' && !solved) return new ChapterModel();

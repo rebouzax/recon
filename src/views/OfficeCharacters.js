@@ -79,8 +79,7 @@ const knee = new THREE.Vector3();
 const ankle = new THREE.Vector3();
 const shoeOffset = new THREE.Vector3(0, -.025, .052);
 
-export function poseOfficeCharacter(actor, time, standing, pace = 0) {
-  const step = Math.sin(time * 13) * pace;
+export function poseOfficeCharacter(actor, time, standing, step = 0, gaze = 0, speaking = false) {
   const bob = Math.abs(step) * .018;
   const hipY = mix(.41, .77, standing) + bob;
   const shoulderY = mix(.81, 1.24, standing) + bob;
@@ -88,17 +87,18 @@ export function poseOfficeCharacter(actor, time, standing, pace = 0) {
   actor.torso.scale.y = shoulderY - hipY + .055;
   actor.collar.position.y = shoulderY - .035;
   actor.head.position.set(0, shoulderY + .19, (1 - standing) * .035);
-  actor.head.rotation.set(mix(.14 + Math.sin(time * 2.1) * .045, .015, standing), Math.sin(time * 1.7) * .10 * (1 - standing), 0);
+  actor.head.rotation.set(mix(.16, .035, standing) + Math.sin(time * (speaking ? 4 : 1.45)) * (speaking ? .049 : .017),
+    gaze + Math.sin(time * 1.4) * .046, speaking ? Math.sin(time * 1.9) * .026 : 0);
 
   for (const { side, upper, lower, hand, thigh, shin, shoe } of actor.limbs) {
     const typing = (Math.sin(time * 15 + side * 2.6) + 1) * .012 * (1 - standing);
     shoulder.set(side * .178, shoulderY, 0);
-    elbow.set(side * mix(.164, .216, standing), mix(.68, 1.02, standing) + bob, mix(.102, -side * step * .19, standing));
-    wrist.set(side * mix(.094, .225, standing), mix(.734 + typing, .80, standing) + bob, mix(.254, -side * step * .28, standing));
+    elbow.set(side * mix(.164, .216, standing), mix(.779, 1.02, standing) + bob, mix(.102, -side * step * .19, standing));
+    wrist.set(side * mix(.094, .225, standing), mix(.765 + typing, .80, standing) + bob, mix(.254, -side * step * .28, standing));
     link(upper, shoulder, elbow);
     link(lower, elbow, wrist);
     hand.position.copy(wrist);
-    hand.rotation.x = .28 * (1 - standing);
+    hand.rotation.x = .12 * (1 - standing);
     hips.set(side * .091, hipY, 0);
     knee.set(side * .10, mix(.37, .39, standing), mix(.255, .04 + side * step * .17, standing));
     ankle.set(side * .104, .06 + Math.max(0, side * step) * .081, mix(.223, side * step * .27, standing));

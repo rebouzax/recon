@@ -2,7 +2,7 @@
 
 Primeiro capítulo jogável do Recon. Marcos recebe e responde à proposta do Instituto Reconhecer
 antes de decidir com a equipe o formato da investigação. Em **O roubo da Estrela de Âmbar**,
-Marlote Golmes reúne pistas e depoimentos na Casa Velloria para recuperar a joia.
+Marlote Golmes reúne pistas e depoimentos na Casa Velloria para recuperar a joia. A demo tem menu próprio, abertura em cinco quadros e personagens desenhados em sprites de 32 × 32 pixels.
 
 ## Executar
 
@@ -25,6 +25,12 @@ para consultar as frases de cada tela ou configurar um sinônimo. Alguns exemplo
 "Abrir e-mail", "Enviar e-mail", "Chamar equipe", "Abrir jogo demo 1" e "Examinar vitrine".
 O áudio pode ser processado pelo serviço de reconhecimento do navegador. O Recon salva o
 progresso e os sinônimos localmente. Os botões oferecem as mesmas ações por teclado, mouse ou toque.
+
+Na demo, diga **Bora investigar** para abrir a história, **Manda a próxima** para avançar ou
+**Fala anterior** para rever um quadro. Experimente **Trocar uma ideia com a Célia** e
+**Me dá uma luz** durante a investigação. A narração usa a síntese de fala do navegador em pt-BR.
+O microfone volta a escutar ao fim de cada fala. **Silenciar narração** mantém as legendas e
+os comandos falados. **Ouvir de novo** repete a fala atual. Durante a busca por pistas, **Menu do caso** permite rever a abertura e manter o caderno.
 
 ## Publicar no GitHub Pages
 

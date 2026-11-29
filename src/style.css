@@ -173,7 +173,26 @@ blockquote cite { display: block; margin-top: 9px; color: #f3c7a4; font: .76rem 
 .dialogue-tag { display: flex; justify-content: space-between; gap: 5px; color: #ffd0ae; font: 650 .72rem var(--mono); }
 .dialogue-card h1 { color: #f8ded3; font-size: clamp(1.6rem, 2.35vw, 2.6rem); }
 .dialogue-card p { color: #f2eaf5; font-size: 1rem; }
-.case-portrait { width: 92px; height: auto; border: 1px solid #ab8a74; border-radius: 10px; }
+.case-portrait { width: 88px; height: auto; border: 2px solid #bc926b; border-radius: 2px; image-rendering: pixelated; }
+.demo-frame canvas { image-rendering: pixelated; }
+[data-chapter-stage="demo"] .scene-caption { display: none; }
+[data-chapter-stage="demo"] .stage-scene { background: #172031; }
+[data-chapter-stage="demo"] .control-panel { background: #232b38; }
+[data-case-panel="caseMenu"] .control-panel { background: linear-gradient(148deg, #324754, #1b2334 76%); }
+.case-title-card { padding-block: 1.2rem; }
+.case-byline, .shot-caption { color: #edc597; font: 700 .78rem/1.55 var(--mono); text-transform: uppercase; letter-spacing: .12em; }
+.case-title-card h1 { margin: .45em 0; font: 600 clamp(2.45rem,4.8vw,5.1rem)/.98 Georgia, serif; color: #fff0d2; letter-spacing: -.055em; }
+.title-rule { height: 9px; border-top: 1px solid #a38868; width: 65%; margin: 24px 0; }
+.title-rule i { display: block; width: 9px; height: 9px; transform: translateY(-5px) rotate(45deg); background: #edba78; margin-left: 22%; box-shadow: 0 0 0 4px #243341; }
+.pixel-dialogue { border-top: 2px solid #bb916a; padding-top: 12px; display: grid; gap: 13px; animation: case-panel-in .3s ease-out both; }
+.pixel-dialogue h1 { font: 600 clamp(1.7rem,3vw,3rem)/1.05 Georgia,serif; }
+.pixel-dialogue [data-type] { line-height: 1.65; margin: 0; }
+.narration-tools { border-top: 1px solid #58606b; padding-top: .7rem; display: flex; flex-wrap: wrap; gap: .35rem; }
+.narration-tools .utility { background: transparent; font-size: .76rem; padding: .3rem .55rem; }
+.narration-tools small:not(:empty) { flex-basis: 100%; color: #edc597; }
+[data-screen="game"][data-motion="reduce"] .pixel-dialogue { animation: none; }
+@keyframes case-panel-in { from { opacity: .3; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pixel-dialogue { animation: none; } }
 
 @media (max-width: 800px) {
   .stage-grid { grid-template-columns: minmax(0, 1fr); }

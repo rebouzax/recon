@@ -33,10 +33,26 @@ export class VoiceService {
     }
     this.enabled = true;
     this.update('Solicitando acesso ao microfone…');
-    this.start();
+    if (this.held) this.update('Narração em andamento. Escuto após a fala.');
+    else this.start();
+  }
+
+  hold(held) {
+    if (this.held === held) return;
+    this.held = held;
+    if (!this.enabled) return;
+    window.clearTimeout(this.timer);
+    if (held) {
+      const active = this.recognition;
+      this.recognition = null;
+      this.listening = false;
+      active?.abort();
+      this.update('Narração em andamento. Escuto após a fala.');
+    } else this.start();
   }
 
   start() {
+    if (this.held || !this.enabled || this.recognition) return;
     const recognition = new this.Recognition();
     this.recognition = recognition;
     recognition.lang = 'pt-BR';

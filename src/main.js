@@ -3,6 +3,7 @@ import { commands } from './config/commands.js';
 import { InputService } from './services/InputService.js';
 import { OfficeAudio } from './services/OfficeAudio.js';
 import { VoiceService } from './services/VoiceService.js';
+import { CaseNarrator } from './services/CaseNarrator.js';
 import { GameViewModel } from './viewmodels/GameViewModel.js';
 import { GameView } from './views/GameView.js';
 
@@ -34,7 +35,9 @@ const view = new GameView(document.querySelector('#app'), action => input.dispat
 
 function availableGameActions() {
   if (!playing) return menuActions;
-  return view.enteringTeam ? ['menu'] : [...game.availableActions, 'menu'];
+  const narrationActions = game.model.stage === 'demo' && narrator.supported
+    ? narrator.enabled ? ['repeatLine', 'narrationOff'] : ['narrationOn'] : [];
+  return view.enteringTeam ? ['menu'] : [...game.availableActions, ...narrationActions, 'menu'];
 }
 
 function scheduleIntro() {
@@ -64,16 +67,26 @@ const input = new InputService(() => {
     case 'stopVoice': voice.stop(); break;
     case 'start':
       playing = true;
-      view.render(game.model, 'start');
+      renderChapter(game.model, 'start');
       scheduleIntro();
       break;
     case 'settings': view.showSettings(); break;
     case 'menu':
       playing = false;
+      narrator.stop();
       view.showMenu(true);
       scheduleIntro();
       break;
-    case 'help': view.showHelp([...availableGameActions(), 'close', 'stopVoice'], input.aliases); break;
+    case 'help':
+      narrator.stop();
+      view.showHelp([...availableGameActions(), 'close', 'stopVoice'], input.aliases);
+      break;
+    case 'repeatLine': narrator.read(view.caseSpeech); break;
+    case 'narrationOn':
+    case 'narrationOff':
+      narrator.line = view.caseSpeech;
+      narrator.toggle();
+      break;
     case 'close': view.closeDialog(); break;
     case 'mail':
     case 'launch': view.transition(action, () => game.action(action)); break;
@@ -93,8 +106,18 @@ const voice = new VoiceService(status => {
   if (feedback) view.voiceFeedback(feedback);
 });
 
+const narrator = new CaseNarrator(voice, (state, message) => view.showNarration(state, message));
+function renderChapter(model, action) {
+  view.render(model, action);
+  if (model.stage === 'demo') {
+    const justFiled = action === 'turnPage' && model.examined.has(model.panel);
+    narrator.read(justFiled ? { text: 'Depoimento anotado no caderno.' } : view.caseSpeech);
+  }
+  else narrator.stop();
+}
+
 game.subscribe((model, action) => {
-  if (playing) view.render(model, action);
+  if (playing) renderChapter(model, action);
   if (action === 'notify' && playing) audio.mail();
   scheduleIntro();
   if (action) {
@@ -105,4 +128,4 @@ game.subscribe((model, action) => {
 try { view.setMotionPreference(localStorage.getItem(motionKey) === 'reduce' ? 'reduce' : 'auto'); }
 catch { view.setMotionPreference('auto'); }
 view.showMenu();
-window.addEventListener('pagehide', () => voice.stop());
+window.addEventListener('pagehide', () => { voice.stop(); narrator.stop(); });

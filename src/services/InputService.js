@@ -1,9 +1,18 @@
 import { commands, normalizeCommand } from '../config/commands.js';
 
 const STORAGE_KEY = 'recon.commandAliases';
-const defaults = Object.fromEntries(Object.entries(commands).flatMap(([id, phrases]) => (
-  phrases.map(phrase => [normalizeCommand(phrase), id])
-)));
+const defaults = new Map();
+for (const [action, phrases] of Object.entries(commands)) {
+  for (const phrase of phrases) {
+    const key = normalizeCommand(phrase);
+    defaults.set(key, [...(defaults.get(key) ?? []), action]);
+  }
+}
+
+function conversationalKey(phrase) {
+  return phrase.replace(/^(?:por favor |por gentileza |marlote )+/g, '')
+    .replace(/(?: por favor| por gentileza)$/, '').trim();
+}
 
 function loadAliases() {
   try {
@@ -25,7 +34,9 @@ export class InputService {
 
   resolve(phrase) {
     const normalized = normalizeCommand(phrase);
-    return Object.hasOwn(defaults, normalized) ? defaults[normalized] : this.aliases.get(normalized);
+    const key = defaults.has(normalized) || this.aliases.has(normalized) ? normalized : conversationalKey(normalized);
+    const candidates = defaults.get(key);
+    return candidates?.find(id => this.availableActions().includes(id)) ?? candidates?.[0] ?? this.aliases.get(key);
   }
 
   dispatch(action, source = 'interface') {
@@ -48,7 +59,7 @@ export class InputService {
     if (!value || !Object.hasOwn(commands, action)) return 'Informe uma expressão para este comando.';
     const existing = this.resolve(value);
     if (existing && existing !== action) return 'Essa expressão já está associada a outro comando.';
-    if (Object.hasOwn(defaults, value)) return 'Essa expressão já é um comando padrão.';
+    if (defaults.has(value)) return 'Essa expressão já é um comando padrão.';
     this.aliases.set(value, action);
     return this.persist('Sinônimo adicionado.');
   }

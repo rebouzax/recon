@@ -1,5 +1,6 @@
 import { briefing, institute, proposal, reply, subject } from '../config/chapter.js';
 import { caseTitle, characters, locations, modes, suspects, clues } from '../config/case.js';
+import { opening, sceneLine, speakerName } from '../config/caseStory.js';
 
 export const button = (action, label, secondary = false, describedBy = '') => `
   <button type="button" class="button ${secondary ? 'secondary' : 'primary'}" data-action="${action}" ${describedBy ? `aria-describedby="${describedBy}"` : ''}>
@@ -69,6 +70,26 @@ export function readyPanel(model) {
 }
 
 export function evidencePanel(model) {
+  if (model.panel === 'caseMenu') return `
+    <div class="case-title-card">
+      <div class="case-byline">Marlote Golmes</div>
+      ${heading('O roubo da Estrela de Âmbar')}
+      <div class="title-rule" aria-hidden="true"><i></i></div>
+      <div class="panel-actions">${model.openedCase ? button('resumeCase', 'Retomar investigação') + button('beginCase', 'Rever abertura', true) : button('beginCase', 'Iniciar caso')}</div>
+    </div>`;
+  const line = sceneLine(model);
+  if (line) {
+    const prologue = model.panel === 'prologue';
+    const last = model.storyLine === (prologue ? opening.length - 1 : 1);
+    return `<article class="pixel-dialogue">
+      <div class="shot-caption">${prologue ? line.caption : 'Depoimento · ' + characters[model.witness].name}</div>
+      ${characters[line.speaker] ? portrait(line.speaker) : ''}
+      ${heading(speakerName(line.speaker))}${typed(line.text)}
+      <div class="panel-actions">${button('turnPage', last ? (prologue ? 'Começar investigação' : 'Anotar depoimento') : 'Continuar')}
+        <div class="panel-tools">${model.storyLine ? button('previousLine','Fala anterior',true) : ''}
+        ${prologue ? button('skipOpening','Pular abertura',true) : ''}</div></div>
+    </article>`;
+  }
   const clue = clues.find(item => item.id === model.panel);
   const remaining = model.requiredClues.filter(id => !model.examined.has(id)).length;
   if (model.panel === 'solved') return `
@@ -101,6 +122,7 @@ export function evidencePanel(model) {
       <div class="panel-tools">
         ${model.examined.size && model.panel !== 'compare' ? button('compare', 'Comparar pistas', true) : ''}
         ${model.panel !== 'hint' ? button('hint', 'Pedir dica', true) : ''}
+        ${button('caseTitle', 'Menu do caso', true)}
       </div>
     </div>`;
 }
