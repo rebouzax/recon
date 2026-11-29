@@ -1,8 +1,8 @@
 # Recon · Boca Juninhos
 
-Primeiro capítulo jogável do Recon. Marcos lidera uma equipe que desenvolve um jogo sobre
-acessibilidade. Ele recebe o pedido do cliente, escolhe com os devs o nível do puzzle,
-testa a demo de investigação **A cópia desaparecida** e volta à sala para ouvir o relato de teste.
+Primeiro capítulo jogável do Recon. Marcos recebe e responde à proposta do Instituto Reconhecer
+antes de decidir com a equipe o formato da investigação. Em **O roubo da Estrela de Âmbar**,
+Marlote Golmes reúne pistas e depoimentos na Casa Velloria para recuperar a joia.
 
 ## Executar
 
@@ -19,9 +19,10 @@ para gerar a distribuição em `dist/`. Use `npm run preview` para servir a dist
 
 ## Jogar por voz
 
-Selecione **Ativar voz** e conceda ao navegador a permissão do microfone. Use **Comandos**
+No menu, **Start** inicia ou retoma o capítulo. Abra **Configurações → Ativar voz** e
+conceda ao navegador a permissão do microfone. Use **Comandos**
 para consultar as frases de cada tela ou configurar um sinônimo. Alguns exemplos são
-“Abrir e-mail”, “Chamar equipe”, “Escolher opção dois”, “Abrir jogo demo 1” e “Examinar bilhete”.
+"Abrir e-mail", "Enviar e-mail", "Chamar equipe", "Abrir jogo demo 1" e "Examinar vitrine".
 O áudio pode ser processado pelo serviço de reconhecimento do navegador. O Recon salva o
 progresso e os sinônimos localmente. Os botões oferecem as mesmas ações por teclado, mouse ou toque.
 
@@ -37,3 +38,9 @@ em `.github/workflows/deploy-pages.yml` executa os testes e publica `dist/` a ca
 - `src/viewmodels/` aplica as ações e determina quais estão disponíveis a cada etapa.
 - `src/views/` contém a interface, o escritório em Three.js e a investigação em Canvas 2D.
 - `src/services/` integra a voz e mapeia as modalidades de entrada para as mesmas ações do jogo.
+
+## Créditos
+
+[Isometric office](https://sketchfab.com/3d-models/isometric-office-d31464eed8044190911b221648aca432)
+de Companion_Cube, sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+O Recon usa a sala com personagens, animação da porta e tela do monitor adicionados no Three.js.

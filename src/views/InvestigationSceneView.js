@@ -1,4 +1,6 @@
-function polygon(ctx, color, points) {
+import { characters } from '../config/case.js';
+
+function shape(ctx, color, points) {
   ctx.fillStyle = color;
   ctx.beginPath();
   points.forEach(([x, y]) => ctx.lineTo(x, y));
@@ -6,211 +8,229 @@ function polygon(ctx, color, points) {
   ctx.fill();
 }
 
-function rectangle(ctx, color, x, y, width, height) {
+function box(ctx, color, x, y, w, h, radius = 0) {
   ctx.fillStyle = color;
-  ctx.fillRect(x, y, width, height);
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
 }
 
-function label(ctx, text, x, y, size, color = '#e7d8b0') {
+function ellipse(ctx, color, x, y, rx, ry, turn = 0) {
   ctx.fillStyle = color;
-  ctx.font = `bold ${size}px monospace`;
-  ctx.fillText(text, x, y);
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+  ctx.fill();
 }
 
-function paintWindow(ctx) {
-  const opening = [[26, 109], [157, 164], [157, 343], [26, 363]];
-  const sky = ctx.createLinearGradient(20, 110, 154, 338);
-  sky.addColorStop(0, '#354663');
-  sky.addColorStop(.55, '#617f9a');
-  sky.addColorStop(1, '#9a97a8');
-  polygon(ctx, '#232738', [[17, 96], [167, 157], [167, 354], [17, 383]]);
-  polygon(ctx, sky, opening);
+function line(ctx, color, width, points) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  points.forEach(([x, y]) => ctx.lineTo(x, y));
+  ctx.stroke();
+}
+
+function gradient(ctx, x1, y1, x2, y2, colors) {
+  const fill = ctx.createLinearGradient(x1, y1, x2, y2);
+  colors.forEach((color, index) => fill.addColorStop(index / (colors.length - 1), color));
+  return fill;
+}
+
+function face(ctx, character, x, y, scale, standing = false) {
+  const { skin, hair, coat, accent, style } = character;
   ctx.save();
-  ctx.clip();
-  for (let index = 0; index < 13; index += 1) {
-    const x = 23 + index * 12;
-    const top = 307 - (index * 23 % 37);
-    rectangle(ctx, '#43546c', x, top, 11, 110);
-    if (index % 3) rectangle(ctx, '#e8b58e', x + 5, top + 7, 2, 4);
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  if (standing) {
+    ellipse(ctx, '#19232bbe', 0, 132, 47, 8);
+    shape(ctx, '#293848', [[-29, 69], [30, 69], [23, 125], [6, 125], [0, 87], [-9, 126], [-27, 124]]);
+    shape(ctx, '#354b56', [[-28, 75], [-11, 78], [-17, 120], [-26, 120]]);
+    box(ctx, '#1b2631', -32, 122, 25, 9, 4);
+    box(ctx, '#1b2631', 7, 122, 25, 9, 4);
+  } else {
+    ellipse(ctx, '#20242d80', 0, 75, 54, 8);
   }
-  ctx.lineWidth = 1.3;
-  ctx.strokeStyle = '#b8d9ec73';
-  for (let index = 0; index < 48; index += 1) {
-    const x = (index * 53) % 165;
-    const y = 112 + (index * 41) % 224;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - 6, y + 23);
-    ctx.stroke();
+  shape(ctx, coat, [[-47, 75], [-40, 42], [-33, 35], [-13, 29], [15, 29], [38, 37], [45, 75]]);
+  shape(ctx, '#202e3999', [[16, 29], [38, 37], [45, 75], [16, 75], [26, 46]]);
+  box(ctx, skin, -10, 14, 20, 23, 5);
+  shape(ctx, '#f9e3c9', [[-14, 31], [1, 38], [13, 30], [9, 65], [-7, 65]]);
+  shape(ctx, accent, [[-5, 40], [4, 39], [7, 45], [1, 54], [-6, 47]]);
+  const lapel = style === 'detective' ? '#527688' : accent;
+  shape(ctx, lapel, [[-33, 36], [-15, 29], [-6, 61], [-24, 50]]);
+  shape(ctx, lapel, [[14, 30], [32, 36], [22, 54], [8, 64]]);
+  ellipse(ctx, hair, 0, -3, 28, 35);
+  if (style === 'bun') {
+    ellipse(ctx, hair, -22, -31, 16, 17, -.3);
+    ellipse(ctx, '#634a54', -26, -38, 8, 6, -.3);
+  }
+  if (style === 'waves') {
+    ellipse(ctx, hair, -23, 13, 9, 27, .3);
+    ellipse(ctx, hair, 23, 15, 9, 25, -.3);
+  }
+  const lit = gradient(ctx, -22, -10, 20, 24, [skin, skin, '#663f48']);
+  ellipse(ctx, lit, 0, 5, 22, 28);
+  ellipse(ctx, skin, -21, 9, 5, 7, -.23);
+  ellipse(ctx, skin, 21, 9, 5, 7, .23);
+  if (style === 'bun' || style === 'waves') {
+    ellipse(ctx, '#f5cf92', -22, 16, 2.4, 3.5);
+    ellipse(ctx, '#f5cf92', 22, 16, 2.4, 3.5);
+  }
+  if (style === 'detective' || style === 'cap') {
+    const hat = style === 'detective' ? '#2a414d' : '#514851';
+    shape(ctx, hat, [[-29, -12], [-22, -34], [18, -33], [25, -12], [33, -7], [-32, -8]]);
+    line(ctx, accent, 3, [[-24, -15], [23, -15]]);
+  } else {
+    ellipse(ctx, hair, -9, -19, 20, 11, -.34);
+    ellipse(ctx, hair, 15, -17, 12, 9, .42);
+  }
+  for (const side of [-1, 1]) {
+    const cx = side * 9;
+    line(ctx, hair, 2.1, [[cx - 4, -3], [cx + 4, -4]]);
+    ellipse(ctx, '#272933', cx, 3.7, 2.5, 3.4);
+    ellipse(ctx, '#f5e4d0', cx + .55, 2.7, .7, .7);
+  }
+  line(ctx, '#763e3f', 1.6, [[-1, 7], [-3, 12], [1, 13]]);
+  line(ctx, '#672f35', 1.7, [[-4, 21], [3, 21.4], [7, 19.5]]);
+  if (style === 'glasses') {
+    ctx.strokeStyle = '#493f47';
+    ctx.lineWidth = 2;
+    for (const cx of [-10, 10]) {
+      ctx.beginPath();
+      ctx.roundRect(cx - 7, -1, 14, 11, 3);
+      ctx.stroke();
+    }
+    line(ctx, '#493f47', 1.7, [[-3, 3], [3, 3]]);
+    box(ctx, '#2d3338', -13, 53, 26, 15, 4);
+    ellipse(ctx, '#111e29', 1, 60, 6, 6);
+    ellipse(ctx, '#78a19b', 1, 60, 3, 3);
   }
   ctx.restore();
-  polygon(ctx, '#30364a', [[87, 136], [94, 140], [94, 352], [87, 354]]);
-  polygon(ctx, '#30364a', [[26, 232], [158, 244], [158, 251], [26, 243]]);
-  polygon(ctx, '#7a7883', [[16, 365], [167, 342], [178, 358], [26, 388], [16, 381]]);
 }
 
-function paintGrain(ctx) {
-  ctx.save();
-  ctx.globalAlpha = .07;
-  let seed = 1812;
-  for (let index = 0; index < 18000; index += 1) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const x = seed % 960;
-    const y = (seed >>> 12) % 640;
-    rectangle(ctx, index % 5 ? '#b9a7a1' : '#0e1323', x, y, index % 3 + 1, 1);
+function arch(ctx, x, y, w, h) {
+  box(ctx, '#262f3a', x - 5, y - 6, w + 10, h + 13, [w / 2, w / 2, 0, 0]);
+  box(ctx, '#a48159', x, y, w, h, [w / 2, w / 2, 0, 0]);
+  box(ctx, gradient(ctx, 0, y, 0, y + h, ['#263f59', '#547376', '#a67c74']), x + 5, y + 6, w - 10, h - 10, [w / 2, w / 2, 0, 0]);
+  for (const shift of [.28, .67]) {
+    line(ctx, '#b2a18380', 3, [[x + w * shift, y + 31], [x + w * shift, y + h - 4]]);
   }
-  ctx.restore();
+  line(ctx, '#b2a183a0', 4, [[x + 4, y + h * .54], [x + w - 4, y + h * .54]]);
+  for (let index = 0; index < 20; index++) {
+    const px = x + 9 + (index * 23) % (w - 16);
+    const py = y + 45 + (index * 13) % (h - 58);
+    line(ctx, '#c1d3dd4d', 1, [[px, py], [px - 3, py + 8]]);
+  }
+}
+
+function amber(ctx, x, y, size) {
+  const flare = ctx.createRadialGradient(x, y, 0, x, y, size * 3);
+  flare.addColorStop(0, '#f7b354ba');
+  flare.addColorStop(1, '#f7b35400');
+  ellipse(ctx, flare, x, y, size * 3, size * 3);
+  shape(ctx, '#e89c52', [[x - size, y - size * .25], [x - size * .45, y - size], [x + size * .53, y - size], [x + size, y - size * .25], [x, y + size]]);
+  shape(ctx, '#fff0b0', [[x - size * .48, y - size], [x + size * .49, y - size], [x + size * .34, y - size * .18], [x - size * .34, y - size * .18]]);
+  shape(ctx, '#b94f4b', [[x + size, y - size * .25], [x, y + size], [x + size * .34, y - size * .18]]);
+  line(ctx, '#fff0b0', 1.7, [[x - size, y - size * .25], [x + size, y - size * .25]]);
+}
+
+export function drawPortrait(canvas, character) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  box(ctx, gradient(ctx, 0, 0, canvas.width, canvas.height, ['#526878', '#2a374c']), 0, 0, canvas.width, canvas.height, 12);
+  ellipse(ctx, '#dbb38630', 76, 49, 46, 40);
+  face(ctx, character, 76, 54, 1.17);
 }
 
 export function drawInvestigation(canvas, solved = false) {
   const ctx = canvas.getContext('2d');
-  const width = canvas.width;
-  const height = canvas.height;
-  ctx.setTransform(width / 960, 0, 0, height / 640, 0, 0);
+  ctx.setTransform(canvas.width / 960, 0, 0, canvas.height / 640, 0, 0);
+  box(ctx, gradient(ctx, 0, 0, 960, 600, ['#17222e', '#39505a', '#252b38']), 0, 0, 960, 640);
+  shape(ctx, '#202938', [[0, 0], [960, 0], [836, 93], [126, 93]]);
+  shape(ctx, '#263943', [[0, 0], [125, 93], [125, 361], [0, 580]]);
+  shape(ctx, '#293846', [[960, 0], [837, 93], [837, 367], [960, 580]]);
+  shape(ctx, gradient(ctx, 0, 366, 0, 640, ['#354a4d', '#26343e']), [[126, 361], [837, 366], [960, 600], [960, 640], [0, 640], [0, 582]]);
+  for (let index = -6; index < 17; index++) line(ctx, '#8f988430', 1.5, [[470 + index * 41, 361], [480 + index * 91, 640]]);
+  for (const y of [372, 400, 437, 486, 553, 630]) line(ctx, '#8f988435', 1.7, [[0, y], [960, y]]);
+  shape(ctx, '#2a3c4b', [[417, 371], [552, 369], [706, 640], [260, 640]]);
+  line(ctx, '#cb9b6491', 3, [[413, 379], [281, 640]]);
+  line(ctx, '#cb9b6491', 3, [[555, 379], [686, 640]]);
 
-  const wall = ctx.createLinearGradient(0, 0, 960, 450);
-  wall.addColorStop(0, '#35445a');
-  wall.addColorStop(.48, '#656477');
-  wall.addColorStop(1, '#333844');
-  rectangle(ctx, wall, 0, 0, 960, 640);
-  polygon(ctx, '#424d6b', [[0, 0], [176, 112], [176, 432], [0, 650]]);
-  polygon(ctx, '#343d51', [[960, 0], [834, 108], [834, 431], [960, 650]]);
-  polygon(ctx, '#272b3c', [[0, 0], [960, 0], [834, 108], [176, 112]]);
-  const floor = ctx.createLinearGradient(0, 432, 960, 640);
-  floor.addColorStop(0, '#4e4a60');
-  floor.addColorStop(.43, '#70574e');
-  floor.addColorStop(1, '#383440');
-  polygon(ctx, floor, [[176, 432], [834, 430], [960, 640], [0, 640]]);
-  for (let index = 0; index < 16; index += 1) {
-    ctx.strokeStyle = '#3b3646';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(50 + index * 64, 648);
-    ctx.lineTo(298 + index * 27, 431);
-    ctx.stroke();
-  }
-  for (const y of [464, 507, 563, 632]) rectangle(ctx, '#3b3646', 0, y, 960, 3);
-  rectangle(ctx, '#8d7d79', 176, 111, 658, 6);
-  rectangle(ctx, '#2c3346', 176, 422, 659, 14);
-  paintWindow(ctx);
-  polygon(ctx, '#718bb241', [[37, 356], [158, 331], [285, 465], [160, 539], [25, 542]]);
-  polygon(ctx, '#c2c0dc22', [[40, 360], [149, 340], [267, 467], [142, 520]]);
+  for (const x of [173, 319, 514, 676]) arch(ctx, x, 103, x === 514 ? 128 : 113, 240);
+  box(ctx, '#5f6b6b', 130, 88, 708, 5);
+  box(ctx, '#9d8a67', 126, 351, 712, 4);
+  box(ctx, '#26343e', 355, 64, 257, 30, 3);
+  ctx.fillStyle = '#f1cb91';
+  ctx.font = 'bold 16px Georgia';
+  ctx.textAlign = 'center';
+  ctx.fillText('C A S A   V E L L O R I A', 484, 85);
+  ctx.textAlign = 'left';
 
-  rectangle(ctx, '#323341', 204, 144, 252, 193);
-  rectangle(ctx, '#b68d73', 194, 135, 255, 194);
-  rectangle(ctx, '#856451', 202, 143, 240, 179);
-  for (let index = 0; index < 380; index += 1) {
-    const x = 205 + (index * 113) % 232;
-    const y = 145 + (index * 83) % 175;
-    rectangle(ctx, index % 2 ? '#99745e' : '#75574b', x, y, 2, 2);
-  }
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = '#c06354';
-  ctx.beginPath();
-  ctx.moveTo(268, 204);
-  ctx.bezierCurveTo(290, 228, 320, 200, 352, 218);
-  ctx.lineTo(384, 162);
-  ctx.stroke();
-  for (const [index, x, y, tilt] of [[0, 269, 228, -.12], [1, 354, 243, .13], [2, 389, 195, -.15], [3, 300, 167, .08]]) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(tilt);
-    rectangle(ctx, '#3e3427', -34, -18, 68, 62);
-    rectangle(ctx, ['#d8c8a3', '#e1c68f', '#aeb994', '#c5bb96'][index], -36, -24, 67, 60);
-    if (index === 0) {
-      rectangle(ctx, '#385452', -29, -17, 53, 37);
-      rectangle(ctx, '#a69d7a', -25, 9, 44, 7);
-      rectangle(ctx, '#75958e', 1, -12, 18, 27);
-    } else {
-      for (let line = 0; line < 4; line += 1) rectangle(ctx, '#877650', -29, -11 + line * 8, 31 + (line % 2) * 9, 2);
-    }
-    rectangle(ctx, '#a45746', -4, -28, 8, 8);
-    ctx.restore();
+  for (const x of [120, 434, 808]) {
+    line(ctx, '#bca270', 3, [[x, 36], [x, x === 434 ? 115 : 77]]);
+    const glow = ctx.createRadialGradient(x, 87, 8, x, 87, 86);
+    glow.addColorStop(0, '#efa65e60');
+    glow.addColorStop(1, '#efa65e00');
+    ellipse(ctx, glow, x, 87, 86, 79);
+    ellipse(ctx, '#f5deab', x, x === 434 ? 121 : 79, 13, 6);
   }
 
-  rectangle(ctx, '#353b32', 481, 137, 70, 233);
-  for (let shelf = 0; shelf < 3; shelf += 1) {
-    for (let book = 0; book < 6; book += 1) {
-      const bookHeight = 27 + (book * 17) % 23;
-      rectangle(ctx, ['#bda46c', '#7c5641', '#647765', '#917850'][book % 4],
-        486 + book * 9, 207 + shelf * 72 - bookHeight, 7, bookHeight);
-    }
-    rectangle(ctx, '#766045', 473, 207 + shelf * 72, 86, 7);
-  }
+  const caseGlass = gradient(ctx, 358, 195, 548, 387, ['#c1e0da53', '#94bcc42b', '#c4e0d552']);
+  ellipse(ctx, '#17252bc7', 471, 447, 147, 20);
+  box(ctx, '#1b343d', 357, 368, 226, 77, 4);
+  box(ctx, gradient(ctx, 0, 364, 0, 446, ['#537476', '#24474f']), 367, 373, 204, 65, 2);
+  box(ctx, '#c5a472', 353, 359, 232, 15, 3);
+  box(ctx, '#658c8a', 370, 205, 198, 155, 3);
+  box(ctx, '#30454e', 375, 210, 188, 147, 2);
+  shape(ctx, '#4d675f', [[378, 338], [401, 314], [531, 314], [560, 338], [560, 356], [378, 356]]);
+  ellipse(ctx, '#172832', 470, 331, 39, 13);
+  ellipse(ctx, '#92764f', 470, 328, 29, 9);
+  ellipse(ctx, '#524b4b', 470, 326, 20, 5);
+  box(ctx, caseGlass, 375, 210, 188, 147);
+  for (const x of [386, 407, 535]) line(ctx, '#c1d6d369', 2, [[x, 224], [x + 14, 252]]);
+  box(ctx, '#c5a472', 361, 196, 217, 11, 2);
 
-  rectangle(ctx, '#272d42', 637, 161, 137, 288);
-  const cabinet = ctx.createLinearGradient(627, 151, 774, 439);
-  cabinet.addColorStop(0, '#7794ae');
-  cabinet.addColorStop(.56, '#516e8f');
-  cabinet.addColorStop(1, '#3e516b');
-  rectangle(ctx, cabinet, 627, 151, 137, 288);
-  rectangle(ctx, '#95aabe', 633, 155, 125, 7);
-  rectangle(ctx, '#344059', 690, 168, 3, 263);
-  rectangle(ctx, '#8397ad', 636, 174, 1, 252);
+  face(ctx, characters.dalia, 179, 183, .85, true);
+  box(ctx, '#3b424b', 143, 253, 83, 99, 3);
+  box(ctx, '#71585a', 148, 258, 72, 87, 2);
+  box(ctx, '#af8765', 138, 248, 93, 10, 3);
+  face(ctx, characters.celia, 134, 293, 1.07, true);
+  face(ctx, characters.nilo, 658, 264, .96, true);
+  face(ctx, characters.marlote, 321, 439, 1.27, true);
+  if (solved) face(ctx, characters.bento, 839, 291, 1.04, true);
+
+  ellipse(ctx, '#19252ebb', 195, 489, 102, 18);
+  shape(ctx, '#604838', [[119, 411], [277, 396], [272, 481], [120, 489]]);
+  shape(ctx, '#aa7955', [[119, 410], [175, 378], [306, 383], [277, 411]]);
+  shape(ctx, '#e3c6a0', [[160, 397], [200, 384], [248, 388], [215, 407]]);
+  shape(ctx, '#eee0b8', [[215, 407], [248, 388], [279, 392], [249, 410]]);
+  line(ctx, '#846850', 2, [[200, 386], [215, 407]]);
+  for (let index = 0; index < 4; index++) line(ctx, '#a4836d', 1, [[175 + index * 3, 397 - index], [206 + index * 3, 400 - index]]);
+
+  ellipse(ctx, '#17232baf', 799, 553, 99, 13);
+  shape(ctx, '#61464a', [[716, 462], [780, 432], [879, 446], [877, 521], [796, 550], [717, 526]]);
+  shape(ctx, '#806153', [[717, 463], [796, 481], [796, 550], [718, 526]]);
+  shape(ctx, '#987850', [[796, 481], [879, 446], [877, 521], [796, 550]]);
+  shape(ctx, solved ? '#2e4058' : '#b18b61', [[717, 462], [780, 433], [879, 446], [796, 482]]);
   if (solved) {
-    rectangle(ctx, '#222a3a', 695, 167, 63, 254);
-    rectangle(ctx, '#465671', 699, 275, 55, 4);
-    polygon(ctx, '#7893ab', [[758, 168], [795, 150], [795, 417], [758, 431]]);
-    rectangle(ctx, '#34475d', 780, 302, 5, 19);
-    const glow = ctx.createRadialGradient(722, 242, 3, 722, 242, 56);
-    glow.addColorStop(0, '#ffce8dff');
-    glow.addColorStop(1, '#ffa66e00');
-    rectangle(ctx, glow, 671, 191, 102, 102);
-    rectangle(ctx, '#d6b777', 709, 230, 27, 25);
-    rectangle(ctx, '#f9dfad', 713, 234, 19, 9);
-    rectangle(ctx, '#9b855a', 714, 246, 17, 9);
+    shape(ctx, '#9d7d56', [[780, 433], [879, 446], [886, 400], [788, 394]]);
+    amber(ctx, 797, 459, 19);
   } else {
-    rectangle(ctx, '#3d5777', 698, 175, 53, 70);
-    for (let vent = 0; vent < 4; vent += 1) rectangle(ctx, '#829ab3', 707, 183 + vent * 9, 34, 2);
-    rectangle(ctx, '#d1c5a5', 703, 270, 40, 15);
-    label(ctx, 'B-04', 707, 282, 11, '#293937');
-    rectangle(ctx, '#aaa17f', 701, 309, 6, 20);
+    line(ctx, '#d4b181', 3, [[748, 450], [830, 469]]);
+    box(ctx, '#d9b78c', 805, 477, 40, 16, 2);
+    box(ctx, '#b48468', 821, 480, 10, 10, 4);
   }
 
-  polygon(ctx, '#675244', [[816, 309], [889, 346], [877, 563], [809, 487]]);
-  polygon(ctx, '#874e41', [[821, 360], [880, 393], [870, 444], [817, 403]]);
-  polygon(ctx, '#71443b', [[817, 411], [870, 453], [865, 500], [814, 454]]);
-  rectangle(ctx, '#ceb78d', 829, 395, 22, 9);
-
-  polygon(ctx, '#241f1b', [[263, 510], [824, 506], [910, 576], [223, 587]]);
-  polygon(ctx, '#4a382c', [[258, 401], [730, 391], [816, 496], [208, 509]]);
-  const desktop = ctx.createLinearGradient(210, 419, 817, 488);
-  desktop.addColorStop(0, '#936c61');
-  desktop.addColorStop(.44, '#bd8d66');
-  desktop.addColorStop(1, '#835d58');
-  polygon(ctx, desktop, [[268, 388], [733, 381], [816, 485], [208, 499]]);
-  polygon(ctx, '#a98253', [[268, 388], [733, 381], [744, 392], [263, 402]]);
-  polygon(ctx, '#523c2e', [[236, 497], [251, 497], [255, 568], [238, 575]]);
-  polygon(ctx, '#523c2e', [[767, 493], [782, 492], [789, 563], [772, 566]]);
-  polygon(ctx, '#47362a', [[378, 421], [469, 416], [513, 448], [405, 457]]);
-  polygon(ctx, '#e4d1a3', [[381, 416], [467, 412], [508, 442], [404, 451]]);
-  for (let line = 0; line < 4; line += 1) {
-    polygon(ctx, '#867855', [[397 + line * 4, 421 + line * 5], [459 + line * 4, 418 + line * 5],
-      [464 + line * 4, 420 + line * 5], [399 + line * 4, 424 + line * 5]]);
+  const vignette = ctx.createRadialGradient(484, 319, 200, 484, 319, 610);
+  vignette.addColorStop(0, '#12172500');
+  vignette.addColorStop(1, '#131824bb');
+  box(ctx, vignette, 0, 0, 960, 640);
+  ctx.globalAlpha = .07;
+  let seed = 3785;
+  ctx.fillStyle = '#c5b6ac';
+  for (let index = 0; index < 12000; index++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    ctx.fillRect(seed % 960, (seed >>> 12) % 640, index % 3 + 1, 1);
   }
-
-  polygon(ctx, '#2f3530', [[651, 380], [765, 376], [790, 416], [643, 430]]);
-  polygon(ctx, '#4c5850', [[660, 336], [759, 332], [767, 385], [647, 391]]);
-  polygon(ctx, '#273b39', [[663, 345], [751, 342], [757, 376], [658, 382]]);
-  label(ctx, '> LOG', 669, 365, 14, '#abc9a4');
-  for (let key = 0; key < 9; key += 1) rectangle(ctx, '#7f8876', 661 + key * 11, 400, 7, 4);
-
-  polygon(ctx, '#ab8158', [[305, 391], [332, 391], [350, 412], [285, 413]]);
-  polygon(ctx, '#ac895d', [[313, 385], [308, 282], [319, 271], [323, 386]]);
-  polygon(ctx, '#a78155', [[310, 280], [328, 258], [382, 270], [383, 300], [317, 285]]);
-  polygon(ctx, '#cfaa71', [[317, 277], [336, 262], [385, 272], [387, 295]]);
-  polygon(ctx, '#f8d29e', [[323, 287], [386, 295], [381, 303], [330, 293]]);
-  ctx.save();
-  ctx.globalCompositeOperation = 'screen';
-  const light = ctx.createRadialGradient(376, 381, 5, 383, 383, 199);
-  light.addColorStop(0, '#cf8a4a9a');
-  light.addColorStop(1, '#ac703000');
-  rectangle(ctx, light, 164, 195, 430, 386);
-  ctx.restore();
-
-  const vignette = ctx.createRadialGradient(480, 350, 215, 480, 350, 572);
-  vignette.addColorStop(0, '#14152600');
-  vignette.addColorStop(1, '#151925b5');
-  rectangle(ctx, vignette, 0, 0, 960, 640);
-  paintGrain(ctx);
+  ctx.globalAlpha = 1;
 }

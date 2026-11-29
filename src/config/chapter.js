@@ -1,38 +1,23 @@
-export const modes = {
-  simple: {
-    title: 'Dedução direta',
-    description: 'Um bilhete indica onde a cópia está.',
-  },
-  layered: {
-    title: 'Cruzar três pistas',
-    description: 'Compare horários e etiquetas em três pistas.',
-  },
-};
-
-export const clues = [
-  {
-    id: 'note', name: 'Bilhete', x: 45.5, y: 67.6,
-    simple: 'A energia caiu e o arquivo sumiu da máquina de teste. Guardei uma cópia no armário azul. — Joana',
-    layered: 'Depois da queda de energia, deixei a cópia de segurança no compartimento com a etiqueta do registro. — Joana',
-  },
-  {
-    id: 'log', name: 'Registro', x: 73.6, y: 55.9,
-    simple: '21h17 • Queda de energia. 21h19 • Cópia concluída. Nenhum arquivo enviado para edição.',
-    layered: '21h17 • Queda de energia. 21h19 • Cópia concluída no compartimento B-04. 20h42 • Teste no A-02.',
-  },
-  {
-    id: 'photo', name: 'Fotografia', x: 28, y: 35.6,
-    simple: 'A fotografia mostra o armário azul perto do terminal, com uma etiqueta na porta.',
-    layered: 'Fotografia da sala. A-02 está preso à gaveta vermelha. B-04 aparece na porta do armário azul.',
-  },
+export const institute = 'Instituto Reconhecer';
+export const subject = 'Convite para desenvolver um jogo acessível';
+export const proposal = [
+  'Prezado Marcos,',
+  'O Instituto Reconhecer convida a Boca Juninhos a desenvolver um jogo 2D sobre acessibilidade. Queremos mostrar como o reconhecimento de voz pode ampliar a participação das pessoas nos jogos.',
+  'Sugerimos ação e aventura como ponto de partida. Vocês podem apresentar um protótipo de outro gênero, desde que a voz tenha uma função clara e seja possível jogar também por outros meios.',
+  'Atenciosamente,\nEquipe de Projetos · Instituto Reconhecer',
 ];
-
-export const hypotheses = [
-  { id: 'cabinet', label: 'Armário azul', feedback: '' },
-  { id: 'drawer', label: 'Gaveta vermelha', feedback: 'A gaveta estava ligada a um teste anterior. Qual registro foi feito depois da queda?' },
-  { id: 'terminal', label: 'Terminal de edição', feedback: 'O terminal registrou a cópia. Confira nas pistas onde ela foi guardada.' },
+export const reply = [
+  'Prezada equipe do Instituto Reconhecer,',
+  'Em nome da Boca Juninhos, agradeço o convite e confirmo que aceitamos a proposta.',
+  'Vamos prototipar um jogo 2D com comandos de voz e controles por teclado e mouse. A primeira entrega incluirá uma fase jogável e os resultados dos testes de acessibilidade.',
+  'Atenciosamente,\nMarcos · Líder de desenvolvimento, Boca Juninhos',
 ];
-
+export const briefing = [
+  { speaker: 'Lia', role: 'Game design', text: 'Marcos, e se a primeira demo fosse uma investigação? O jogador dá comandos por voz para examinar pistas sem tirar os olhos da cena.' },
+  { speaker: 'Marcos', role: 'Líder de desenvolvimento', text: 'Gosto da ideia. Vamos deixar o jogador ouvir ou ler os comandos e escolher como interagir. Qual seria o caso?' },
+  { speaker: 'Rafa', role: 'Arte e desenvolvimento', text: 'Uma joia some na noite de estreia da Casa Velloria. Marlote Golmes interroga as testemunhas e descobre quem a escondeu.' },
+  { speaker: 'Lia', role: 'Game design', text: 'Podemos dar duas pistas que levam direto à solução ou pedir que o jogador cruze depoimentos e registros. Qual versão vamos testar?' },
+];
 export const chapters = [
   { id: 'office', label: 'Estúdio' },
   { id: 'meeting', label: 'Reunião' },

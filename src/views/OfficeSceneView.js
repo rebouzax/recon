@@ -1,400 +1,462 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import officeUrl from '../assets/isometric_office.glb?url';
+import { createOfficeCharacter, poseOfficeCharacter } from './OfficeCharacters.js';
 
-const materials = new Map();
-const geometry = new RoundedBoxGeometry(1, 1, 1, 3, 0.065);
-const sphere = new THREE.SphereGeometry(1, 24, 16);
+const monitorPoint = new THREE.Vector3(-8.47, .89, .81);
+const menuPosition = [-9.68, 1.43, .92];
+const menuLook = [-7.95, .93, 1.20];
+const menuPortraitLook = [-8.03, .91, .42];
+const deskPosition = [-8.33, 1.22, .23];
+const deskLook = [-8.27, .98, 1.33];
+const paperworkLook = [-8.86, .70, .65];
+const teamPosition = [-8.33, 1.23, .16];
+const teamLook = [-8.23, 1.30, 1.57];
+const boardPosition = [-8.28, 1.40, 1.54];
+const teamStages = new Set(['meeting', 'review']);
+const smooth = THREE.MathUtils.smoothstep;
+const mix = THREE.MathUtils.lerp;
 
-function material(color) {
-  if (!materials.has(color)) materials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.82 }));
-  return materials.get(color);
-}
+const cast = [
+  {
+    shirt: '#915d78', skin: '#b97652', hair: '#352b32', style: 'curl',
+    seat: [-8.32, .36, .11],
+  },
+  {
+    shirt: '#bc775a', skin: '#ac6949', hair: '#33272b', style: 'bun',
+    seat: [-8.19, 3.43, Math.PI / 2],
+    route: [[-8.19, 3.43], [-8.53, 2.68], [-7.76, 2.32], [-7.76, 1.55], [-7.57, 1.15]],
+  },
+  {
+    shirt: '#518582', skin: '#dbac7d', hair: '#402c2c',
+    seat: [-6.40, 3.94, -Math.PI / 2],
+    route: [[-6.40, 3.94], [-6.29, 2.66], [-7.73, 2.31], [-7.77, 1.54], [-8.92, 1.46]],
+  },
+  {
+    shirt: '#8175aa', skin: '#a66c52', hair: '#292734', style: 'bun',
+    seat: [-5.04, .46, Math.PI / 2],
+  },
+];
 
-function solid(parent, color, shape, size, position) {
-  const mesh = new THREE.Mesh(shape, material(color));
-  mesh.scale.set(...size);
-  mesh.position.set(...position);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-
-const box = (parent, color, size, position) => solid(parent, color, geometry, size, position);
-const oval = (parent, color, size, position) => solid(parent, color, sphere, size, position);
-
-function artwork(parent, width, height, position, paint) {
+function createCanvasTexture(width, height) {
   const canvas = document.createElement('canvas');
-  canvas.width = 768;
-  canvas.height = Math.round(canvas.width * height / width);
-  const ctx = canvas.getContext('2d');
-  paint(ctx, canvas.width, canvas.height);
+  canvas.width = width;
+  canvas.height = height;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture }));
-  panel.position.set(...position);
-  parent.add(panel);
-  return panel;
+  return { ctx: canvas.getContext('2d'), texture };
 }
 
-function paintCity(ctx, w, h) {
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#334b76');
-  sky.addColorStop(.68, '#948295');
-  sky.addColorStop(1, '#f0b37c');
-  ctx.fillStyle = sky;
+function paintMonitor(surface, stage) {
+  const { ctx, texture } = surface;
+  const { width: w, height: h } = ctx.canvas;
+  const desktop = ctx.createLinearGradient(0, 0, w, h);
+  desktop.addColorStop(0, '#426c96');
+  desktop.addColorStop(1, '#152747');
+  ctx.fillStyle = desktop;
   ctx.fillRect(0, 0, w, h);
-  const sun = ctx.createRadialGradient(w * .72, h * .48, h * .08, w * .72, h * .48, h * .32);
-  sun.addColorStop(0, '#ffd8a6');
-  sun.addColorStop(.40, '#f8c688');
-  sun.addColorStop(1, '#ffb38900');
-  ctx.fillStyle = sun;
-  ctx.fillRect(0, 0, w, h);
-  for (const [layer, ink] of ['#646782', '#505470', '#333f58'].entries()) {
-    for (let index = 0; index < 17; index += 1) {
-      const x = index * 55 - 8 - layer * 12;
-      const top = h * (.68 + layer * .067) - (index * 61 + layer * 17) % 62;
-      ctx.fillStyle = ink;
-      ctx.fillRect(x, top, 57, h - top);
-      if (layer < 2 && (index + layer) % 3 === 0) continue;
-      ctx.fillStyle = layer === 2 ? '#edb179' : '#bd9c8a';
-      for (let floor = 0; floor < 3; floor += 1) {
-        for (let window = 0; window < 3; window += 1) {
-          if ((window + floor + index) % 3) ctx.fillRect(x + 9 + window * 14, top + 12 + floor * 20, 4, 8);
-        }
-      }
-    }
-  }
-  ctx.strokeStyle = '#f4bd9430';
-  ctx.lineWidth = 2;
-  for (let index = 0; index < 7; index += 1) {
-    ctx.beginPath();
-    ctx.moveTo(w * .63 + index * 17, 0);
-    ctx.lineTo(w * .19 + index * 17, h);
-    ctx.stroke();
-  }
-}
+  ctx.fillStyle = '#b7d5e7';
+  ctx.fillRect(46, 45, w - 93, 45);
+  ctx.fillStyle = '#fbba86';
+  for (let index = 0; index < 3; index += 1) ctx.fillRect(64 + index * 22, 61, 11, 11);
 
-function poster(scene, x, y) {
-  box(scene, '#282b36', [.80, 1.08, .10], [x, y, -4.738]);
-  artwork(scene, .72, .99, [x, y, -4.678], (ctx, w, h) => {
-    ctx.fillStyle = '#bf8065';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#f1bf87';
-    ctx.beginPath();
-    ctx.arc(w * .64, h * .38, w * .23, 0, Math.PI * 2);
-    ctx.fill();
-    for (let index = 0; index < 5; index += 1) {
-      const baseline = h * (.53 + index * .13);
-      ctx.fillStyle = ['#8e656d', '#625a70', '#45566d', '#38495c', '#28384b'][index];
-      ctx.beginPath();
-      ctx.moveTo(0, baseline + 110);
-      ctx.lineTo(w * .36, baseline - 74);
-      ctx.lineTo(w * .61, baseline + 45);
-      ctx.lineTo(w * .80, baseline - 35);
-      ctx.lineTo(w, baseline + 38);
-      ctx.lineTo(w, h);
-      ctx.lineTo(0, h);
-      ctx.fill();
-    }
-  });
-}
-
-function plant(parent, x, y, z, size) {
-  const group = new THREE.Group();
-  group.position.set(x, y, z);
-  group.scale.setScalar(size);
-  parent.add(group);
-  solid(group, '#b96740', new THREE.CylinderGeometry(0.34, 0.23, 0.44, 10), [1, 1, 1], [0, .22, 0]);
-  for (let index = 0; index < 10; index += 1) {
-    const angle = index * 2.4;
-    const leaf = oval(group, ['#51663e', '#78914c', '#354e3e'][index % 3], [.15, .46, .065],
-      [Math.sin(angle) * .29, .55 + index % 4 * .12, Math.cos(angle) * .23]);
-    leaf.rotation.set(.38, angle, -Math.sin(angle) * .78);
-  }
-}
-
-function developer(parent, { x, z, shirt, skin, hair, style }) {
-  const person = new THREE.Group();
-  person.position.set(x, 0, z);
-  parent.add(person);
-  box(person, shirt, [.62, .74, .34], [0, 1.25, 0]);
-  box(person, '#dfbc75', [.035, .27, .035], [0, 1.46, .18]);
-  box(person, '#e0d7b4', [.12, .10, .04], [0, 1.29, .19]);
-  for (const side of [-1, 1]) {
-    box(person, '#29333a', [.22, .75, .27], [side * .16, .55, 0]);
-    box(person, '#292923', [.25, .15, .44], [side * .16, .15, .075]);
-    const arm = box(person, shirt, [.19, .66, .20], [side * .35, 1.23, .013]);
-    arm.rotation.z = side * .19;
-    oval(person, skin, [.093, .105, .092], [side * .409, .89, .03]);
-    oval(person, skin, [.055, .09, .06], [side * .255, 1.88, .02]);
-  }
-  oval(person, skin, [.255, .30, .22], [0, 1.88, .045]);
-  oval(person, hair, [.268, .177, .222], [0, 2.074, .02]);
-  if (style === 'bun') {
-    oval(person, hair, [.141, .145, .126], [-.15, 2.23, -.16]);
-    oval(person, hair, [.092, .194, .16], [-.197, 2.01, .043]).rotation.z = -.32;
-  } else {
-    for (let index = 0; index < 5; index += 1) {
-      oval(person, hair, [.087, .105, .13], [index * .081 - .162, 2.14 + Math.sin(index) * .02, .135]);
-    }
-  }
-  for (const side of [-1, 1]) {
-    oval(person, '#271d19', [.025, .035, .015], [side * .094, 1.906, .248]);
-    box(person, hair, [.087, .022, .025], [side * .092, 1.971, .243]).rotation.z = -side * .10;
-  }
-  oval(person, skin, [.049, .047, .052], [0, 1.854, .242]);
-  oval(person, '#713f39', [.061, .014, .013], [0, 1.794, .246]);
-  return person;
-}
-
-function buildRoom(scene) {
-  const wood = '#a46c4e';
-  box(scene, '#644633', [21, .2, 16], [0, -.13, 0]);
-  for (let row = 0; row < 10; row += 1) {
-    for (let column = 0; column < 5; column += 1) {
-      box(scene, ['#76543f', '#805a43', '#6c4d3c'][(row + column) % 3], [2.04, .06, .66],
-        [(column - 2) * 2.05 + (row % 2) * .55, -.065, -5 + row * .67]);
-    }
-  }
-  box(scene, '#394652', [16, 5.5, .24], [0, 2.74, -4.92]);
-  box(scene, '#31354a', [.22, 5.5, 12], [-5.4, 2.74, -.25]);
-  box(scene, '#354654', [.22, 5.5, 12], [5.65, 2.74, -.25]);
-  box(scene, '#263340', [16, 1.12, .09], [0, .6, -4.77]);
-  box(scene, '#786054', [16, .065, .15], [0, 1.19, -4.72]);
-  box(scene, '#263340', [16, .16, .16], [0, .12, -4.735]);
-
-  box(scene, '#362e37', [3.24, 2.35, .16], [-3.16, 2.85, -4.74]);
-  artwork(scene, 3.02, 2.13, [-3.16, 2.85, -4.645], paintCity);
-  box(scene, '#604332', [.07, 2.19, .08], [-3.16, 2.85, -4.59]);
-  box(scene, '#604332', [3.05, .07, .08], [-3.16, 2.82, -4.59]);
-  box(scene, wood, [3.35, .09, .35], [-3.16, 1.71, -4.55]);
-
-  box(scene, '#292c38', [2.55, .62, .11], [.38, 3.62, -4.74]);
-  artwork(scene, 2.43, .49, [.38, 3.62, -4.677], (ctx, w, h) => {
-    ctx.fillStyle = '#303446';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#f4b37b';
-    [28, 49, 68, 49, 28].forEach((height, index) => ctx.fillRect(52 + index * 15, (h - height) / 2, 6, height));
-    ctx.font = 'bold 63px sans-serif';
-    ctx.fillStyle = '#f9c796';
-    ctx.fillText('BOCA JUNINHOS', 158, h * .63);
-  });
-  poster(scene, .91, 2.50);
-  for (let index = 0; index < 14; index += 1) {
-    box(scene, index % 2 ? '#4a5060' : '#2a3544', [.075, .76, .048], [3.26 + index * .124, 3.18, -4.752]);
-  }
-  box(scene, '#67513b', [1.21, 2.47, .20], [2.55, 1.27, -4.71]);
-  box(scene, '#83704a', [1.01, 2.28, .11], [2.55, 1.23, -4.57]);
-  box(scene, '#b8a26a', [.12, .06, .15], [2.92, 1.19, -4.5]);
-  for (let shelf = 0; shelf < 3; shelf += 1) {
-    const y = .62 + shelf * .65;
-    box(scene, wood, [1.65, .10, .45], [4.12, y, -4.51]);
-    for (let book = 0; book < 5; book += 1) {
-      box(scene, ['#8e523c', '#b09a57', '#557266', '#997050'][book % 4], [.14, .25 + book % 3 * .06, .28],
-        [3.48 + book * .24, y + .19, -4.46]).rotation.z = book * .018;
-    }
-  }
-  plant(scene, 3.98, 1.98, -4.42, .49);
-  plant(scene, 4.42, 0, -2.55, 1.05);
-  plant(scene, -4.19, 0, -2.75, 1.23);
-  plant(scene, -4.38, 1.79, -4.54, .39);
-
-  box(scene, '#41455d', [4.40, .055, 2.92], [.82, -.025, -1.57]);
-  for (const z of [-.29, -2.85]) {
-    box(scene, '#bb8d74', [4.17, .025, .035], [.82, .006, z]);
-    box(scene, '#766174', [4.08, .025, .028], [.82, .006, z + .08]);
-  }
-
-  box(scene, wood, [4.26, .22, 1.39], [.16, .98, .04]);
-  for (const x of [-1.72, 1.99]) {
-    for (const z of [-.47, .58]) box(scene, '#524138', [.11, .98, .11], [x, .48, z]);
-  }
-  box(scene, '#3f4352', [1.80, .02, .75], [-.61, 1.105, .31]);
-  box(scene, '#bc8061', [4.16, .025, .032], [.16, 1.028, .73]);
-  const monitor = new THREE.Group();
-  monitor.position.x = -.78;
-  scene.add(monitor);
-  box(monitor, '#2c3028', [1.53, .89, .14], [.14, 1.77, -.24]);
-  box(monitor, '#292e27', [.22, .22, .12], [.14, 1.215, -.25]);
-  box(monitor, '#333a32', [.57, .07, .32], [.14, 1.13, -.22]);
-  function paintMonitor(ctx, w, h, state) {
-    const gradient = ctx.createLinearGradient(0, 0, w, h);
-    gradient.addColorStop(0, '#26364f');
-    gradient.addColorStop(1, '#14232d');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#8395a5';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(28, 28, w - 56, h - 56);
-    ctx.fillStyle = '#506176';
-    ctx.fillRect(28, 28, w - 56, 54);
-    ctx.fillStyle = '#ffbb86';
-    for (let index = 0; index < 3; index += 1) ctx.fillRect(54 + index * 25, 48, 11, 11);
-    ctx.fillStyle = '#e7eeeb';
-    ctx.font = 'bold 64px sans-serif';
-    ctx.fillText(state === 'ready' ? 'Demo pronta' : 'E-mail', 58, 196);
-    ctx.fillStyle = '#b7c6d3';
-    ctx.font = '32px sans-serif';
-    ctx.fillText({ inbox: 'Nova proposta', mail: 'Proposta do cliente', ready: 'A cópia desaparecida' }[state], 60, 255);
-    ctx.fillStyle = '#ffbb86';
-    ctx.fillRect(60, 308, state === 'mail' ? 54 : 118, 5);
-  }
-  const display = Object.fromEntries(['inbox', 'mail', 'ready'].map(state => [state, artwork(monitor, 1.42, .78,
-    [.14, 1.77, -.164], (ctx, w, h) => paintMonitor(ctx, w, h, state))]));
-  box(scene, '#b9a9a0', [1.15, .055, .30], [-.54, 1.124, .38]);
-  for (let row = 0; row < 3; row += 1) {
-    for (let column = 0; column < 13; column += 1) {
-      box(scene, (row + column) % 4 ? '#dbcec5' : '#a9a2b8', [.059, .024, .05],
-        [-.99 + column * .074, 1.157, .30 + row * .069]);
-    }
-  }
-  oval(scene, '#b7aabd', [.09, .045, .135], [.22, 1.139, .36]);
-  box(scene, '#b98167', [.46, .027, .39], [-1.33, 1.13, .28]).rotation.y = .14;
-  box(scene, '#e3cdad', [.39, .023, .33], [-1.33, 1.151, .28]).rotation.y = .14;
-  solid(scene, '#ca8b50', new THREE.CylinderGeometry(.095, .079, .17, 18), [1, 1, 1], [1.35, 1.16, .20]);
-  oval(scene, '#5e3d2f', [.078, .012, .078], [1.35, 1.249, .20]);
-  plant(scene, -1.52, 1.10, -.29, .43);
-
-  const lamp = '#bc8149';
-  box(scene, '#3b4033', [.35, .06, .35], [1.88, 1.13, -.33]);
-  box(scene, lamp, [.065, .59, .066], [1.93, 1.45, -.31]).rotation.z = .17;
-  box(scene, lamp, [.46, .06, .06], [1.73, 1.73, -.31]).rotation.z = -.28;
-  solid(scene, lamp, new THREE.CylinderGeometry(.11, .22, .19, 14), [1, 1, 1], [1.54, 1.64, -.31]).rotation.z = -.29;
-  const glow = new THREE.PointLight('#ffba6f', 7, 5, 2);
-  glow.position.set(1.54, 1.53, -.20);
-  scene.add(glow);
-  const screenGlow = new THREE.PointLight('#9bc8ff', 1.9, 3.5, 2);
-  screenGlow.position.set(-.64, 1.78, .04);
-  scene.add(screenGlow);
-
-  const meeting = new THREE.Group();
-  scene.add(meeting);
-  developer(meeting, { x: -1.34, z: -2.01, shirt: '#c17951', skin: '#b77550', hair: '#2f2623', style: 'bun' }).rotation.y = .28;
-  developer(meeting, { x: 1.34, z: -2.13, shirt: '#607d72', skin: '#d39b70', hair: '#352923', style: 'curl' }).rotation.y = -.28;
-  box(meeting, '#d0ab70', [.08, 2.44, .11], [-.81, 1.22, -2.36]);
-  box(meeting, '#d0ab70', [.08, 2.44, .11], [.81, 1.22, -2.36]);
-  box(meeting, '#323747', [1.92, 1.15, .13], [0, 2.19, -2.32]);
-  function paintBoard(ctx, w, h, state) {
-    ctx.fillStyle = '#e4d9bf';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#344153';
-    ctx.font = 'bold 49px sans-serif';
-    ctx.fillText(state === 'review' ? 'TESTE CONCLUÍDO' : 'DIFICULDADE', 50, 89);
-    ctx.fillRect(50, 116, w - 100, 4);
-    const lines = state === 'review' ? ['A CÓPIA DESAPARECIDA'] : ['DEDUÇÃO DIRETA', 'CRUZAR TRÊS PISTAS'];
-    lines.forEach((line, index) => {
-      const y = 155 + index * 102;
-      const focused = state === (index ? 'layered' : 'simple');
-      ctx.fillStyle = focused ? '#edb181' : '#b9c6c5';
-      ctx.fillRect(50, y, w - 100, 77);
-      ctx.fillStyle = '#303d4e';
-      ctx.font = 'bold 36px sans-serif';
-      ctx.fillText(state === 'review' ? line : `${index + 1}  ${line}`, 77, y + 52);
+  if (stage === 'menu' || stage === 'intro' || stage === 'typing') {
+    const widths = [310, 217, 359, 156, 242, 302];
+    widths.forEach((width, index) => {
+      ctx.fillStyle = ['#a7d4e4', '#e3b78a', '#b5c2ee'][index % 3];
+      ctx.fillRect(77 + index % 3 * 22, 128 + index * 28, width, 7);
     });
+  } else {
+    ctx.fillStyle = '#edf5fa';
+    ctx.font = 'bold 52px sans-serif';
+    ctx.fillText(stage === 'ready' ? 'Demo pronta' : stage === 'accepted' ? 'Enviado' : 'E-mail', 73, 185);
+    ctx.font = '28px sans-serif';
+    ctx.fillText(stage === 'ready' ? 'O roubo da Estrela de Âmbar' : 'Instituto Reconhecer', 76, 245);
   }
-  const boards = Object.fromEntries(['default', 'simple', 'layered', 'review'].map(state => [state,
-    artwork(meeting, 1.80, 1.03, [0, 2.19, -2.245], (ctx, w, h) => paintBoard(ctx, w, h, state))]));
-  return { meeting, display, boards };
+  texture.needsUpdate = true;
+}
+
+function paintBoard(surface, state) {
+  const { ctx, texture } = surface;
+  ctx.fillStyle = '#efe8d8';
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.fillStyle = '#2c3d55';
+  ctx.font = 'bold 43px sans-serif';
+  ctx.fillText(state === 'review' ? 'Teste concluído' : state === 'dialogue' ? 'Fase 1' : 'Dificuldade do caso', 40, 70);
+  ctx.fillRect(41, 90, 559, 3);
+  const lines = state === 'review' ? ['A Estrela de Âmbar'] :
+    state === 'dialogue' ? ['Marlote Golmes'] : ['Dedução direta', 'Cruzar evidências'];
+  lines.forEach((line, index) => {
+    const y = 125 + index * 93;
+    ctx.fillStyle = state === (index ? 'layered' : 'simple') ? '#f2bc8d' : '#ccdadb';
+    ctx.fillRect(41, y, 559, 69);
+    ctx.fillStyle = '#2e3b50';
+    ctx.font = 'bold 33px sans-serif';
+    ctx.fillText(line, 64, y + 46);
+  });
+  texture.needsUpdate = true;
+}
+
+function buildBoard(scene) {
+  const root = new THREE.Group();
+  const frameMaterial = new THREE.MeshStandardMaterial({ color: '#404853', roughness: .8 });
+  const frame = (width, height, depth, x, y, z = 0) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), frameMaterial);
+    mesh.position.set(x, y, z);
+    root.add(mesh);
+  };
+  frame(.94, .57, .055, 0, 0);
+  for (const side of [-1, 1]) {
+    frame(.045, 1.39, .047, side * .41, -.67);
+    frame(.14, .055, .23, side * .41, -1.35);
+  }
+  const surface = createCanvasTexture(640, 372);
+  const display = new THREE.Mesh(new THREE.PlaneGeometry(.89, .52), new THREE.MeshBasicMaterial({ map: surface.texture }));
+  display.position.z = .029;
+  root.add(display);
+  scene.add(root);
+  return { root, surface };
+}
+
+function addCeiling(scene) {
+  const plaster = new THREE.MeshStandardMaterial({ color: '#b7baa9', roughness: .94 });
+  const trim = new THREE.MeshStandardMaterial({ color: '#737b7d', roughness: .87 });
+  const panels = new THREE.MeshBasicMaterial({ color: '#fbebcf' });
+  const add = (material, size, position) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    mesh.position.set(...position);
+    scene.add(mesh);
+  };
+  add(plaster, [10.13, .08, 10.13], [-5.04, 2.06, 4.95]);
+  for (const x of [-8.62, -6.05, -3.5]) {
+    for (const z of [1.1, 3.64, 6.15, 8.62]) {
+      add(trim, [.68, .046, .37], [x, 2.00, z]);
+      add(panels, [.61, .013, .29], [x, 1.973, z]);
+    }
+  }
+}
+
+function buildPaperwork(scene) {
+  const { ctx, texture } = createCanvasTexture(384, 290);
+  ctx.fillStyle = '#efe4cb';
+  ctx.fillRect(0, 0, 384, 290);
+  ctx.fillStyle = '#846c5b';
+  ctx.fillRect(34, 31, 174, 10);
+  for (let index = 0; index < 9; index += 1) {
+    ctx.fillRect(34, 65 + index * 20, 285 - index % 4 * 24, 3);
+  }
+  texture.needsUpdate = true;
+  const sheet = new THREE.PlaneGeometry(.32, .24);
+  const backing = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ color: '#cbbf9f', roughness: .97 }));
+  backing.rotation.set(-Math.PI / 2, 0, .18);
+  backing.position.set(-8.87, .708, .64);
+  const page = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ map: texture, roughness: .95 }));
+  page.rotation.set(-Math.PI / 2, 0, -.08);
+  page.position.set(-8.88, .711, .63);
+  const hand = new THREE.Group();
+  const shape = new THREE.SphereGeometry(1, 14, 10);
+  const skin = new THREE.MeshStandardMaterial({ color: cast[0].skin });
+  const shirt = new THREE.MeshStandardMaterial({ color: cast[0].shirt });
+  const limb = (material, position, size) => {
+    const part = new THREE.Mesh(shape, material);
+    part.position.set(...position);
+    part.scale.set(...size);
+    hand.add(part);
+    return part;
+  };
+  const sleeve = limb(shirt, [.145, -.077, -.205], [.051, .044, .212]);
+  sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-.29, .109, .19).normalize());
+  limb(skin, [0, -.008, -.063], [.033, .023, .067]);
+  limb(skin, [0, 0, .013], [.033, .017, .035]);
+  limb(skin, [-.032, -.002, .018], [.013, .010, .021]);
+  for (let finger = 0; finger < 4; finger += 1) {
+    limb(skin, [-.021 + finger * .016, -.002, .045 + .003 * (2 - Math.abs(finger - 1))], [.009, .008, .025 - finger * .002]);
+  }
+  hand.rotation.y = -.19;
+  hand.position.set(-8.80, .739, .56);
+  scene.add(backing, page, hand);
+  return { page, hand };
+}
+
+function batchStaticMeshes(model, reserved) {
+  const batches = new Map();
+  const output = new THREE.Group();
+  model.traverse(mesh => {
+    if (!mesh.isMesh || reserved.has(mesh) || Array.isArray(mesh.material)) return;
+    const { material, geometry } = mesh;
+    if (material.transparent && material.opacity === 0) return;
+    if (material.transparent) {
+      material.depthWrite = false;
+      return;
+    }
+    const format = Object.keys(geometry.attributes).sort().join(',');
+    const key = [material.id, format, Boolean(geometry.index)].join(':');
+    if (!batches.has(key)) batches.set(key, { material, sources: [] });
+    batches.get(key).sources.push(mesh);
+  });
+  for (const { material, sources } of batches.values()) {
+    if (sources.length < 2) continue;
+    const parts = sources.map(source => source.geometry.clone().applyMatrix4(source.matrixWorld));
+    const geometry = mergeGeometries(parts);
+    parts.forEach(part => part.dispose());
+    if (!geometry) continue;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    output.add(mesh);
+    sources.forEach(source => source.removeFromParent());
+  }
+  return output;
+}
+
+function bindOffice(scene, model) {
+  scene.add(model);
+  model.updateMatrixWorld(true);
+  const leaf = model.getObjectByName('Door001_401');
+  const screen = model.getObjectByName('Object_853');
+  if (!leaf || !screen?.isMesh) throw new Error('O modelo não contém a porta e o monitor esperados.');
+
+  const door = new THREE.Group();
+  leaf.getWorldPosition(door.position);
+  scene.add(door);
+  for (const name of ['Object_789', 'Object_790', 'Handle_Back001_399', 'Handle_Front001_400']) {
+    const part = leaf.getObjectByName(name);
+    if (!part) throw new Error('A folha móvel da porta está incompleta.');
+    door.attach(part);
+  }
+  const display = createCanvasTexture(640, 376);
+  const position = screen.geometry.getAttribute('position');
+  screen.geometry.computeBoundingBox();
+  const { min, max } = screen.geometry.boundingBox;
+  const coordinates = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i += 1) {
+    coordinates[i * 2] = 1 - (position.getX(i) - min.x) / (max.x - min.x);
+    coordinates[i * 2 + 1] = (position.getY(i) - min.y) / (max.y - min.y);
+  }
+  screen.geometry.setAttribute('uv', new THREE.BufferAttribute(coordinates, 2));
+  screen.material = new THREE.MeshBasicMaterial({ map: display.texture, side: THREE.DoubleSide });
+  scene.add(batchStaticMeshes(model, new Set([screen])));
+  model.traverse(mesh => {
+    if (mesh.isMesh && !mesh.material.transparent) mesh.receiveShadow = true;
+  });
+  return { door, display, board: buildBoard(scene), paperwork: buildPaperwork(scene),
+    cast: cast.map(dev => createOfficeCharacter(scene, dev)) };
+}
+
+function placeTeamMember(actor, config, progress, time, pace) {
+  if (progress === 0) {
+    const [x, z, rotation] = config.seat;
+    actor.root.position.set(x, -.018, z);
+    actor.root.rotation.y = rotation;
+    poseOfficeCharacter(actor, time, 0);
+    return;
+  }
+  const points = config.route;
+  const travel = smooth(progress, .10, 1) * (points.length - 1);
+  const index = Math.min(points.length - 2, Math.floor(travel));
+  const [x, z] = points[index];
+  const [nextX, nextZ] = points[index + 1];
+  actor.root.position.set(mix(x, nextX, travel - index), -.018, mix(z, nextZ, travel - index));
+  const direction = Math.atan2(nextX - x, nextZ - z);
+  const finalTurn = smooth(progress, .77, 1);
+  const turn = Math.atan2(Math.sin(Math.PI - direction), Math.cos(Math.PI - direction));
+  actor.root.rotation.y = direction + turn * finalTurn;
+  const walking = progress > .12 && progress < .94 ? pace : 0;
+  poseOfficeCharacter(actor, time, smooth(progress, 0, .19), walking);
 }
 
 export class OfficeSceneView {
   constructor(surface, onMonitorPosition) {
     this.surface = surface;
-    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.onMonitorPosition = onMonitorPosition;
+    this.position = new THREE.Vector3();
+    this.target = new THREE.Vector3();
+    this.destination = new THREE.Vector3();
+    this.lookAt = new THREE.Vector3();
+    this.hotspot = new THREE.Vector3();
+    this.progress = 0;
+    this.stage = 'menu';
+    this.motionPreference = 'auto';
+    this.media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.frame = time => this.render(time);
+    this.media.addEventListener('change', () => this.requestFrame());
+
     try {
       this.renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
       surface.dataset.renderer = 'unavailable';
       return;
     }
-    surface.dataset.renderer = 'webgl';
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.29;
+    this.renderer.toneMappingExposure = 1.13;
+    this.renderer.domElement.setAttribute('aria-hidden', 'true');
     surface.prepend(this.renderer.domElement);
+    surface.dataset.renderer = 'loading';
+
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#34463c');
-    this.camera = new THREE.PerspectiveCamera(51, 1, .05, 40);
-    this.target = new THREE.Vector3();
-    this.destination = new THREE.Vector3();
-    this.lookAt = new THREE.Vector3();
-    this.monitorPoint = new THREE.Vector3();
-    this.meetingTarget = new THREE.Vector3();
-    this.onMonitorPosition = onMonitorPosition;
-    const sun = new THREE.DirectionalLight('#ffc898', 2.6);
-    sun.position.set(-4.5, 4.6, -1.5);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.camera.left = -7;
-    sun.shadow.camera.right = 7;
-    sun.shadow.camera.top = 7;
-    sun.shadow.camera.bottom = -7;
-    sun.shadow.normalBias = .035;
-    const fill = new THREE.DirectionalLight('#b3c8ff', 1.15);
-    fill.position.set(3, 3, 4);
-    this.scene.add(new THREE.HemisphereLight('#d7dbfb', '#705345', 1.38), sun, fill);
-    this.room = buildRoom(this.scene);
-    this.room.meeting.position.set(3.3, 0, -1.7);
-    this.room.meeting.visible = false;
-    this.show('office');
-    this.camera.position.copy(this.destination);
+    this.scene.background = new THREE.Color('#8299a4');
+    this.scene.fog = new THREE.Fog('#abb5b6', 3.9, 12);
+    this.camera = new THREE.PerspectiveCamera(53, 1, .025, 20);
+    const sunlight = new THREE.DirectionalLight('#ffe2bc', 2.45);
+    sunlight.position.set(-5.9, 7.2, 1.25);
+    sunlight.target.position.set(-8, 0, 2);
+    sunlight.castShadow = true;
+    sunlight.shadow.mapSize.set(1024, 1024);
+    const shadow = sunlight.shadow.camera;
+    shadow.left = shadow.bottom = -4.2;
+    shadow.right = shadow.top = 4.2;
+    shadow.near = .1;
+    shadow.far = 16;
+    sunlight.shadow.normalBias = .016;
+    const fill = new THREE.DirectionalLight('#c8dcff', .68);
+    fill.position.set(-11, 2, .4);
+    this.scene.add(new THREE.HemisphereLight('#e6eeff', '#75635e', 2.1), sunlight, sunlight.target, fill);
+    addCeiling(this.scene);
+    this.show('menu');
+    this.position.copy(this.destination);
     this.target.copy(this.lookAt);
     new ResizeObserver(() => this.resize()).observe(surface);
     this.resize();
+    new GLTFLoader().loadAsync(officeUrl).then(({ scene }) => {
+      this.room = bindOffice(this.scene, scene);
+      this.progress = teamStages.has(this.stage) ? 1 : 0;
+      surface.dataset.renderer = 'webgl';
+      this.updateDisplays();
+      this.requestFrame();
+    }).catch(error => {
+      surface.dataset.renderer = 'unavailable';
+      console.error('Não foi possível renderizar o escritório do Recon.', error);
+    });
+  }
+
+  get reducedMotion() {
+    return this.motionPreference === 'reduce' || this.media.matches;
+  }
+
+  setMotionPreference(preference) {
+    this.motionPreference = preference;
+    this.requestFrame();
+  }
+
+  restartPaperwork() {
+    if (this.stage !== 'intro') return;
+    this.poseAge = 0;
+    this.requestFrame();
+  }
+
+  waitForEntrance(onArrival) {
+    if (this.surface.dataset.renderer !== 'webgl' || this.reducedMotion || this.progress === 1) return false;
+    this.onArrival = onArrival;
+    return true;
   }
 
   resize() {
     const { clientWidth: width, clientHeight: height } = this.surface;
     if (!width || !height) return;
     this.camera.aspect = width / height;
+    const portrait = this.camera.aspect < 1;
+    const typing = ['menu', 'typing'].includes(this.stage);
+    if (typing) this.lookAt.set(...(portrait ? menuPortraitLook : menuLook));
+    this.camera.fov = typing ? (portrait ? 67 : 54) : teamStages.has(this.stage) ? 76 : 57;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
-    this.render();
+    this.requestFrame();
   }
 
   show(stage, preview) {
-    if (!this.renderer) return;
+    if (stage === 'transition') this.monitorStage = this.stage;
+    if (this.stage !== stage || this.poseAge === undefined) this.poseAge = 0;
     this.stage = stage;
-    const { meeting, display, boards } = this.room;
-    this.showTeam = stage === 'meeting' || stage === 'review';
-    if (this.showTeam) meeting.visible = true;
-    this.meetingTarget.set(this.showTeam ? 1.45 : 3.3, 0, this.showTeam ? 0 : -1.7);
-    const screen = { ready: 'ready', transition: 'ready', mail: 'mail' }[stage] ?? 'inbox';
-    for (const [id, mesh] of Object.entries(display)) mesh.visible = id === screen;
-    const board = stage === 'review' ? 'review' : preview ?? 'default';
-    for (const [id, mesh] of Object.entries(boards)) mesh.visible = id === board;
-    if (stage === 'transition') {
-      this.destination.set(-.64, 1.77, .56);
-      this.lookAt.set(-.64, 1.77, -.17);
-    } else if (this.showTeam) {
-      this.destination.set(.25, 2.08, 3.07);
-      this.lookAt.set(1.39, 1.99, -2.20);
+    if (!teamStages.has(stage)) this.onArrival = null;
+    this.preview = preview;
+    if (!this.renderer) return;
+    if (stage === 'menu' || stage === 'typing') {
+      this.destination.set(...menuPosition);
+      this.lookAt.set(...menuLook);
+    } else if (stage === 'intro') {
+      this.destination.set(...deskPosition);
+      this.lookAt.set(...paperworkLook);
+    } else if (stage === 'transition') {
+      this.destination.set(-8.31, .96, .52);
+      this.lookAt.set(-8.30, .95, .87);
+    } else if (teamStages.has(stage)) {
+      this.destination.set(...teamPosition);
+      this.lookAt.set(...teamLook);
     } else {
-      this.destination.set(-.10, 2.20, 3.08);
-      this.lookAt.set(-.46, 1.91, -1.65);
+      this.destination.set(...deskPosition);
+      this.lookAt.set(...deskLook);
     }
-    this.renderer.setAnimationLoop(stage === 'demo' ? null : () => this.render());
+    this.updateDisplays();
+    this.resize();
+    this.requestFrame();
   }
 
-  render() {
-    if (this.stage === 'demo') return;
-    const meeting = this.room.meeting;
-    const settled = this.camera.position.distanceToSquared(this.destination) < .000025 &&
-      this.target.distanceToSquared(this.lookAt) < .000025 &&
-      meeting.position.distanceToSquared(this.meetingTarget) < .000025;
-    const ease = this.reducedMotion.matches || settled ? 1 : .10;
-    this.camera.position.lerp(this.destination, ease);
-    this.target.lerp(this.lookAt, ease);
-    meeting.position.lerp(this.meetingTarget, ease);
-    if (ease === 1 && !this.showTeam) meeting.visible = false;
+  updateDisplays() {
+    if (!this.room) return;
+    paintMonitor(this.room.display, this.stage === 'transition' ? this.monitorStage : this.stage);
+    paintBoard(this.room.board.surface, this.stage === 'review' ? 'review' : this.preview);
+  }
+
+  requestFrame() {
+    if (!this.renderer || !this.camera) return;
+    this.lastFrame = null;
+    this.renderer.setAnimationLoop(['demo', 'mail'].includes(this.stage) || !this.room ? null : this.frame);
+  }
+
+  render(frameTime) {
+    const reduced = this.reducedMotion;
+    const elapsed = this.lastFrame === null ? 1 / 60 : Math.min(.08, (frameTime - this.lastFrame) / 1000);
+    this.lastFrame = frameTime;
+    this.poseAge += elapsed;
+    const time = reduced ? 0 : frameTime / 1000;
+    const team = teamStages.has(this.stage);
+    const goal = team ? 1 : 0;
+    const speed = elapsed / 3.2;
+    const pace = this.progress !== goal && !reduced ? 1 : 0;
+    this.progress = reduced ? goal : THREE.MathUtils.clamp(this.progress + (team ? speed : -speed), 0, 1);
+    const { door, board, paperwork, cast: actors } = this.room;
+
+    const opened = smooth(this.progress, .32, .51) * (1 - smooth(this.progress, .85, 1));
+    door.rotation.y = opened * 1.52;
+    actors[0].root.visible = ['menu', 'typing'].includes(this.stage);
+    const [x, z, rotation] = cast[0].seat;
+    actors[0].root.position.set(x, -.018, z);
+    actors[0].root.rotation.y = rotation;
+    if (actors[0].root.visible) poseOfficeCharacter(actors[0], time, 0);
+    paperwork.hand.visible = this.stage === 'intro';
+    const pageMove = reduced ? 0 : smooth(this.poseAge, .30, 1.45);
+    paperwork.hand.position.z = .56 + pageMove * .069;
+    paperwork.page.rotation.z = -.08 + pageMove * .16;
+    for (let index = 1; index < actors.length; index += 1) {
+      const route = cast[index].route ? THREE.MathUtils.clamp((this.progress - (index - 1) * .12) / .88, 0, 1) : 0;
+      placeTeamMember(actors[index], cast[index], route, time + index * .42, pace);
+    }
+    const carried = smooth(this.progress, .69, 1);
+    board.root.visible = this.progress > .69;
+    board.root.position.set(mix(-7.77, boardPosition[0], carried), boardPosition[1], mix(1.83, boardPosition[2], carried));
+    board.root.rotation.y = mix(Math.PI * .5, Math.PI, carried);
+
+    const settled = this.position.distanceToSquared(this.destination) + this.target.distanceToSquared(this.lookAt) < .000008;
+    const damping = reduced || settled ? 1 : 1 - Math.exp(-11 * elapsed);
+    this.position.lerp(this.destination, damping);
+    this.target.lerp(this.lookAt, damping);
+    this.camera.position.copy(this.position);
     this.camera.lookAt(this.target);
     this.renderer.render(this.scene, this.camera);
-    this.monitorPoint.set(-.12, 1.53, -.155).project(this.camera);
-    this.onMonitorPosition((this.monitorPoint.x + 1) * 50, (1 - this.monitorPoint.y) * 50);
-    if (ease === 1) this.renderer.setAnimationLoop(null);
+    this.hotspot.copy(monitorPoint).project(this.camera);
+    this.onMonitorPosition((this.hotspot.x + 1) * 50, (1 - this.hotspot.y) * 50);
+    if (team && this.progress === 1 && this.onArrival) {
+      const onArrival = this.onArrival;
+      this.onArrival = null;
+      onArrival();
+    }
+    const animating = ['menu', 'typing'].includes(this.stage) || (this.stage === 'intro' && this.poseAge < 1.5);
+    if (damping === 1 && this.progress === goal && (!animating || reduced)) {
+      this.renderer.setAnimationLoop(null);
+    }
   }
 }

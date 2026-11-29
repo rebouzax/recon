@@ -1,9 +1,13 @@
-import { clues, hypotheses, modes } from '../config/chapter.js';
+import { briefing } from '../config/chapter.js';
+import { clues, culprit, hidingPlace, locations, modes, suspects } from '../config/case.js';
+
+const stages = ['intro', 'office', 'mail', 'accepted', 'meeting', 'ready', 'demo', 'review'];
 
 export class ChapterModel {
   constructor() {
-    this.stage = 'office';
-    this.mailOpen = false;
+    this.version = 2;
+    this.stage = 'intro';
+    this.meetingLine = 0;
     this.difficulty = null;
     this.preview = null;
     this.resetCase();
@@ -12,27 +16,29 @@ export class ChapterModel {
   resetCase() {
     this.examined = new Set();
     this.panel = 'intro';
+    this.accused = null;
     this.lastAnswer = null;
   }
 
   get response() {
-    return hypotheses.find(item => item.id === this.lastAnswer)?.feedback ?? '';
+    const options = this.panel === 'location' ? locations : suspects;
+    return options.find(item => item.id === this.lastAnswer)?.feedback ?? '';
   }
 
   get requiredClues() {
-    return this.difficulty === 'simple' ? ['note'] : ['note', 'log', 'photo'];
+    return modes[this.difficulty]?.requiredClues ?? [];
   }
 
   get canSolve() {
-    return this.requiredClues.every(id => this.examined.has(id));
+    return this.requiredClues.length > 0 && this.requiredClues.every(id => this.examined.has(id));
   }
 
   get hint() {
-    if (!this.examined.has('note')) return 'Comece pelo bilhete deixado na mesa.';
-    if (this.difficulty === 'simple') return 'O bilhete de Joana nomeia o local onde ela guardou a cópia.';
-    if (!this.examined.has('log')) return 'Procure no terminal o registro feito após a queda de energia.';
-    if (!this.examined.has('photo')) return 'Confronte o código do registro com as etiquetas da fotografia.';
-    return 'Qual local na fotografia tem o mesmo código que aparece no registro da cópia?';
+    if (!this.examined.has('showcase')) return 'Examine a vitrine e veja o que ficou no suporte da joia.';
+    if (this.difficulty === 'simple') return 'Pergunte a Célia quem ela viu voltar da vitrine.';
+    if (!this.examined.has('registry')) return 'Confira quem estava no salão às 20h12.';
+    if (!this.examined.has('dalia')) return 'Pergunte a Dália sobre a credencial e o lacre.';
+    return 'Compare o número do lacre e o material do forro com o que ficou na vitrine.';
   }
 
   toJSON() {
@@ -41,26 +47,39 @@ export class ChapterModel {
 
   static restore(saved) {
     const model = new ChapterModel();
-    if (!saved || !['office', 'meeting', 'ready', 'demo', 'review'].includes(saved.stage)) return model;
-    const hasCase = ['demo', 'review'].includes(saved.stage);
-    const validDifficulty = typeof saved.difficulty === 'string' && Object.hasOwn(modes, saved.difficulty);
-    if ((hasCase || saved.stage === 'ready') && !validDifficulty) return model;
+    if (!saved || !stages.includes(saved.stage)) return model;
+    const legacy = saved.version !== model.version;
+    const validMode = id => typeof id === 'string' && Object.hasOwn(modes, id);
+    model.difficulty = validMode(saved.difficulty) ? saved.difficulty : null;
+    if (['ready', 'demo', 'review'].includes(saved.stage) && !model.difficulty) return model;
     model.stage = saved.stage;
-    model.mailOpen = saved.stage !== 'office' || saved.mailOpen === true;
-    model.preview = typeof saved.preview === 'string' && Object.hasOwn(modes, saved.preview) ? saved.preview : null;
-    model.difficulty = validDifficulty ? saved.difficulty : null;
-    if (!hasCase) return model;
+    if (legacy && saved.stage === 'office' && saved.mailOpen) model.stage = 'mail';
+    if (legacy && saved.stage === 'review') model.stage = 'demo';
+    model.preview = validMode(saved.preview) ? saved.preview : null;
+    if (model.stage === 'meeting') {
+      model.meetingLine = legacy ? briefing.length : Math.max(0, Math.min(briefing.length,
+        Number.isInteger(saved.meetingLine) ? saved.meetingLine : 0));
+    }
+    if (legacy || !['demo', 'review'].includes(model.stage)) return model;
+
     const validClues = clues.map(item => item.id);
     model.examined = new Set(Array.isArray(saved.examined) ? saved.examined.filter(id => validClues.includes(id)) : []);
-    if (model.stage === 'review' && (!model.canSolve || saved.lastAnswer !== 'cabinet')) return new ChapterModel();
+    const solved = model.canSolve && saved.accused === culprit && saved.lastAnswer === hidingPlace;
+    if (model.stage === 'review' && !solved) return new ChapterModel();
     if (model.examined.has(saved.panel) || ['compare', 'hint'].includes(saved.panel)) model.panel = saved.panel;
     if (saved.panel === 'hypothesis' && model.canSolve) {
       model.panel = saved.panel;
-      model.lastAnswer = hypotheses.find(item => item.id === saved.lastAnswer && item.feedback)?.id ?? null;
+      model.lastAnswer = suspects.find(item => item.id === saved.lastAnswer && item.feedback)?.id ?? null;
     }
-    if (model.canSolve && saved.lastAnswer === 'cabinet' && (saved.panel === 'solved' || model.stage === 'review')) {
+    if (saved.panel === 'location' && model.canSolve && saved.accused === culprit) {
+      model.panel = saved.panel;
+      model.accused = culprit;
+      model.lastAnswer = locations.find(item => item.id === saved.lastAnswer && item.feedback)?.id ?? null;
+    }
+    if (solved && (saved.panel === 'solved' || model.stage === 'review')) {
       model.panel = 'solved';
-      model.lastAnswer = 'cabinet';
+      model.accused = culprit;
+      model.lastAnswer = hidingPlace;
     }
     return model;
   }

@@ -1,36 +1,64 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { briefing } from '../src/config/chapter.js';
 import { InputService } from '../src/services/InputService.js';
 import { VoiceService } from '../src/services/VoiceService.js';
 import { GameViewModel } from '../src/viewmodels/GameViewModel.js';
 
 function startDemo(game, difficulty) {
-  for (const action of ['mail', 'meet', `choose:${difficulty}`, 'launch']) assert.equal(game.action(action), true);
+  for (const action of ['notify', 'mail', 'send', 'meet', ...briefing.map(() => 'next'), `choose:${difficulty}`, 'launch']) {
+    assert.equal(game.action(action), true, action);
+  }
 }
 
-test('the chosen difficulty changes the evidence required to present a hypothesis', () => {
+test('the studio progresses from the notification to a sent reply and then the choices', () => {
+  const game = new GameViewModel();
+  assert.equal(game.action('mail'), false);
+  assert.equal(game.action('notify'), true);
+  assert.equal(game.action('mail'), true);
+  assert.equal(game.action('meet'), false);
+  assert.equal(game.action('send'), true);
+  assert.equal(game.action('meet'), true);
+  assert.equal(game.action('choose:simple'), false);
+  assert.equal(game.action('next'), true);
+  const resumed = new GameViewModel(JSON.parse(JSON.stringify(game.model)));
+  assert.equal(resumed.model.meetingLine, 1);
+  for (const line of briefing.slice(1)) assert.equal(resumed.action('next'), true, line.speaker);
+  assert.equal(resumed.action('choose:simple'), true);
+  assert.equal(resumed.model.stage, 'ready');
+});
+
+test('Marlote uses the required evidence to identify the culprit and then recover the jewel', () => {
   const game = new GameViewModel();
   startDemo(game, 'layered');
-  game.action('clue:note');
+  game.action('clue:showcase');
+  game.action('clue:celia');
   assert.equal(game.action('solve'), false);
-  game.action('clue:photo');
-  game.action('clue:log');
+  for (const clue of ['registry', 'dalia', 'seals']) game.action(`clue:${clue}`);
   assert.equal(game.action('solve'), true);
-  game.action('answer:drawer');
-  assert.match(game.model.response, /teste anterior/);
+  assert.equal(game.action('search:crate'), false);
+  game.action('answer:nilo');
+  assert.match(game.model.response, /mezanino/);
   assert.equal(game.model.panel, 'hypothesis');
-  game.action('answer:cabinet');
+  game.action('answer:bento');
+  assert.equal(game.model.panel, 'location');
+  game.action('search:drawer');
+  assert.match(game.model.response, /forrado/);
+  assert.equal(game.action('review'), false);
+  game.action('search:crate');
+  assert.equal(game.model.panel, 'solved');
   game.action('review');
   assert.equal(game.model.stage, 'review');
-
-  game.action('replay');
+  game.action('change');
+  game.action('choose:simple');
   assert.equal(game.model.examined.size, 0);
-  startDemo(game, 'simple');
-  game.action('clue:note');
+  game.action('launch');
+  game.action('clue:showcase');
+  game.action('clue:celia');
   assert.equal(game.action('solve'), true);
 });
 
-test('voice and interface share the same actions and respect the current scene', () => {
+test('voice and interface share actions across the tutorial, mail, introduction and case', () => {
   const game = new GameViewModel();
   const performed = [];
   const input = new InputService(() => game.availableActions, (action, source) => {
@@ -39,46 +67,48 @@ test('voice and interface share the same actions and respect the current scene',
   });
 
   assert.match(input.speak(['Abrir jogo demo 1']), /outra etapa/);
+  assert.equal(input.dispatch('notify'), true);
   assert.equal(input.speak(['ABRIR E-MAIL!']), '');
+  assert.equal(input.speak(['Enviar email']), '');
   assert.equal(input.dispatch('meet'), true);
+  for (const line of briefing) assert.equal(input.speak(['Continuar']), '', line.speaker);
   assert.equal(input.speak(['Escolher opção 2']), '');
   assert.equal(input.speak(['Abrir jogo demo 1']), '');
-  assert.match(input.saveAlias('clue:photo', 'ver retrato'), /Sinônimo adicionado/);
-  assert.match(input.saveAlias('clue:log', 'ver retrato'), /outro comando/);
-  assert.equal(input.speak(['Ver retrato.']), '');
-  assert.equal(game.model.panel, 'photo');
-  assert.deepEqual(performed.map(([, source]) => source), ['voice', 'interface', 'voice', 'voice', 'voice']);
+  assert.match(input.saveAlias('clue:showcase', 'ver vidro'), /Sinônimo adicionado/);
+  assert.match(input.saveAlias('clue:registry', 'ver vidro'), /outro comando/);
+  assert.equal(input.speak(['Ver vidro.']), '');
+  assert.equal(game.model.panel, 'showcase');
+  assert.deepEqual(performed.slice(0, 4).map(([, source]) => source), ['interface', 'voice', 'voice', 'interface']);
 });
 
-test('the current investigation resumes after reload and changing difficulty clears its clues', () => {
-  const firstRun = new GameViewModel();
-  startDemo(firstRun, 'layered');
-  assert.equal(firstRun.action('compare'), false);
-  firstRun.action('hint');
-  assert.match(firstRun.model.hint, /bilhete/);
-  firstRun.action('clue:note');
-  firstRun.action('clue:photo');
-  const resumed = new GameViewModel(JSON.parse(JSON.stringify(firstRun.model)));
-  assert.equal(resumed.model.panel, 'photo');
-  assert.deepEqual([...resumed.model.examined], ['note', 'photo']);
-  resumed.action('clue:log');
-  resumed.action('solve');
-  resumed.action('answer:cabinet');
-  resumed.action('review');
+test('the second deduction resumes after reload and old saves open the new case safely', () => {
+  const first = new GameViewModel();
+  startDemo(first, 'simple');
+  assert.equal(first.action('compare'), false);
+  first.action('hint');
+  assert.match(first.model.hint, /vitrine/);
+  first.action('clue:showcase');
+  first.action('clue:celia');
+  first.action('solve');
+  first.action('answer:bento');
 
-  const completed = new GameViewModel(JSON.parse(JSON.stringify(resumed.model)));
-  assert.equal(completed.model.stage, 'review');
-  assert.equal(completed.action('change'), true);
-  completed.action('choose:simple');
-  assert.equal(completed.model.examined.size, 0);
-  assert.equal(completed.model.panel, 'intro');
-  assert.equal(completed.model.canSolve, false);
+  const resumed = new GameViewModel(JSON.parse(JSON.stringify(first.model)));
+  assert.equal(resumed.model.panel, 'location');
+  assert.deepEqual([...resumed.model.examined], ['showcase', 'celia']);
+  assert.equal(resumed.action('search:crate'), true);
+  resumed.action('review');
+  assert.equal(new GameViewModel(JSON.parse(JSON.stringify(resumed.model))).model.stage, 'review');
+
+  const legacy = new GameViewModel({ stage: 'review', difficulty: 'layered', examined: ['note'], lastAnswer: 'cabinet' });
+  assert.equal(legacy.model.stage, 'demo');
+  assert.equal(legacy.model.difficulty, 'layered');
+  assert.equal(legacy.model.examined.size, 0);
 });
 
 test('an inconsistent checkpoint cannot unlock the conclusion', () => {
-  const invalid = new GameViewModel({ stage: 'review', difficulty: 'layered', examined: ['note'], lastAnswer: 'cabinet' });
-  assert.equal(invalid.model.stage, 'office');
-  const incomplete = new GameViewModel({ stage: 'demo', difficulty: 'simple', panel: 'hypothesis', examined: ['unknown'] });
+  const invalid = new GameViewModel({ version: 2, stage: 'review', difficulty: 'layered', examined: ['showcase'], lastAnswer: 'crate' });
+  assert.equal(invalid.model.stage, 'intro');
+  const incomplete = new GameViewModel({ version: 2, stage: 'demo', difficulty: 'simple', panel: 'location', examined: ['unknown'] });
   assert.equal(incomplete.model.panel, 'intro');
   assert.equal(incomplete.action('solve'), false);
 });
